@@ -74,8 +74,8 @@ Expressive Code plugins in use: frames (filename/title bar, copy button), text m
 
 ## Callouts — `:::` container directives
 
-Authored with [remark-directive](https://github.com/remarkjs/remark-directive) syntax and
-remapped by `remark-callouts.mjs` to one restrained `<aside class="callout">` treatment
+Authored with `:::` directive syntax, parsed by `remark-container-directive.mjs` (containers
+only, so `1:1` and `re:Invent` stay as prose) and remapped by `remark-callouts.mjs` to one restrained `<aside class="callout">` treatment
 (mono label + coral rule, no per-type colours):
 
 ```markdown
