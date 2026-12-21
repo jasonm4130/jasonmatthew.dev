@@ -22,11 +22,11 @@ TAG = "v1.400"
 RAW = f"https://raw.githubusercontent.com/githubnext/monaspace/{TAG}/"
 OUT = Path(__file__).resolve().parent.parent / "apps/web/src/assets/fonts"
 
-# (upstream member, upstream style, output name)
+# (upstream member, upstream style, new family, output name)
 FACES = [
-    ("Neon", "Regular", "notebook-neon-400"),
-    ("Neon", "Bold", "notebook-neon-700"),
-    ("Krypton", "Regular", "notebook-krypton-400"),
+    ("Neon", "Regular", "Notebook Mono", "notebook-mono-400"),
+    ("Neon", "Bold", "Notebook Mono", "notebook-mono-700"),
+    ("Krypton", "Regular", "Notebook Code", "notebook-code-400"),
 ]
 
 # Latin-1 plus the punctuation, arrows, box-drawing and symbols that prose, code
@@ -47,7 +47,7 @@ def fetch(path: str) -> bytes:
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    for member, style, name in FACES:
+    for member, style, family, name in FACES:
         src = fetch(f"fonts/Web Fonts/Static Web Fonts/Monaspace {member}/Monaspace{member}-{style}.woff2")
         font = TTFont(io.BytesIO(src), recalcTimestamp=False)
 
@@ -57,9 +57,8 @@ def main() -> None:
         subsetter.populate(unicodes=subset.parse_unicodes(UNICODES))
         subsetter.subset(font)
 
-        family = f"Notebook {member}"
-        names = {1: family, 2: style, 3: f"{name};{TAG}", 4: f"{family} {style}", 6: f"Notebook{member}-{style}"}
-        font["name"].names = [n for n in font["name"].names if n.nameID not in {*names, 16, 17, 18, 21, 22, 25}]
+        names = {1: family, 2: style, 3: f"{name};{TAG}", 4: f"{family} {style}", 5: f"Version {TAG[1:]}", 6: f"{family.replace(' ', '')}-{style}"}
+        font["name"].names = [n for n in font["name"].names if n.nameID not in {*names, 16, 17, 18, 19, 21, 22, 25}]
         for name_id, value in names.items():
             font["name"].setName(value, name_id, 3, 1, 0x409)
         if "CFF " in font:

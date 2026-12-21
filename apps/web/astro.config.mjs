@@ -129,12 +129,12 @@ export default defineConfig({
       // `uv run scripts/subset-fonts.py` from the repo root.
       {
         provider: fontProviders.local(),
-        name: 'Notebook Neon',
+        name: 'Notebook Mono',
         cssVariable: '--font-mono-neon',
         options: {
           variants: [
-            { weight: 400, style: 'normal', src: ['./src/assets/fonts/notebook-neon-400.woff2'] },
-            { weight: 700, style: 'normal', src: ['./src/assets/fonts/notebook-neon-700.woff2'] },
+            { weight: 400, style: 'normal', src: ['./src/assets/fonts/notebook-mono-400.woff2'] },
+            { weight: 700, style: 'normal', src: ['./src/assets/fonts/notebook-mono-700.woff2'] },
           ],
         },
         fallbacks: ['ui-monospace', 'monospace'],
@@ -144,10 +144,10 @@ export default defineConfig({
         // article/project code frames + inline `code`. Both are regular weight only:
         // the code themes set no bold token.
         provider: fontProviders.local(),
-        name: 'Notebook Krypton',
+        name: 'Notebook Code',
         cssVariable: '--font-mono-krypton',
         options: {
-          variants: [{ weight: 400, style: 'normal', src: ['./src/assets/fonts/notebook-krypton-400.woff2'] }],
+          variants: [{ weight: 400, style: 'normal', src: ['./src/assets/fonts/notebook-code-400.woff2'] }],
         },
         fallbacks: ['ui-monospace', 'monospace'],
       },
