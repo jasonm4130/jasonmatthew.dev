@@ -18,6 +18,7 @@
     "build": {
       "cache": false,
       "dependsOn": ["^build", "generate:og", "test"],
+      "env": ["WORKERS_CI_COMMIT_SHA", "GITHUB_SHA"],
       "inputs": ["src/**", "public/**", "astro.config.*", "tsconfig.json", "package.json"],
       "outputs": ["dist/**", ".astro/**"]
     },

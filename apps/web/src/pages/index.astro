@@ -19,11 +19,11 @@ const pieceCount = (n: number) => `${n} ${n === 1 ? 'piece' : 'pieces'}`;
 <BaseLayout width="wide">
   <header class="shell mast">
     <div class="kicker">AI-native builder &amp; writer</div>
-    <p class="identity">
+    <h1 class="identity">
       I build production AI systems (retrieval, fine-tuning, agents on the edge) and write about the <span class="coral"
         >engineering underneath the hype</span
       >.
-    </p>
+    </h1>
     <div class="now">
       <span class="lab">Now</span>
       <span>Eval harnesses, and working out continual-learning for real-world RAG.</span>
@@ -33,7 +33,7 @@ const pieceCount = (n: number) => `${n} ${n === 1 ? 'piece' : 'pieces'}`;
   <!-- Two foregrounded threads -->
   <section class="shell sec">
     <div class="sec-head">
-      <span class="lbl">Working threads</span>
+      <h2 class="lbl">Working threads</h2>
       <span class="rule"></span>
       <span class="idx">the two I'm deepest in</span>
     </div>
@@ -67,7 +67,7 @@ const pieceCount = (n: number) => `${n} ${n === 1 ? 'piece' : 'pieces'}`;
   <!-- The stream -->
   <section class="shell sec">
     <div class="sec-head">
-      <span class="lbl">Writing</span>
+      <h2 class="lbl">Writing</h2>
       <span class="rule"></span>
       <span class="idx">{posts.length} published</span>
     </div>
@@ -82,7 +82,7 @@ const pieceCount = (n: number) => `${n} ${n === 1 ? 'piece' : 'pieces'}`;
   <!-- Shipped work -->
   <section class="shell sec">
     <div class="sec-head">
-      <span class="lbl">Shipped</span>
+      <h2 class="lbl">Shipped</h2>
       <span class="rule"></span>
       <span class="idx">selected &middot; live &amp; open-source</span>
     </div>
@@ -101,7 +101,7 @@ const pieceCount = (n: number) => `${n} ${n === 1 ? 'piece' : 'pieces'}`;
   <!-- Threads index -->
   <section class="shell sec">
     <div class="sec-head">
-      <span class="lbl">All threads</span>
+      <h2 class="lbl">All threads</h2>
       <span class="rule"></span>
       <span class="idx">the notebook's index</span>
     </div>
@@ -143,6 +143,7 @@ const pieceCount = (n: number) => `${n} ${n === 1 ? 'piece' : 'pieces'}`;
   .identity {
     font-family: var(--font-serif);
     font-size: clamp(1.5rem, 3.3vw, 2.05rem);
+    font-weight: 400;
     line-height: 1.42;
     letter-spacing: -0.012em;
     margin: 22px 0 0;
@@ -190,6 +191,10 @@ const pieceCount = (n: number) => `${n} ${n === 1 ? 'piece' : 'pieces'}`;
     letter-spacing: 0.15em;
     color: var(--coral);
     white-space: nowrap;
+    /* an h2 for the outline — undo the base heading weight and leading */
+    font-weight: 400;
+    line-height: inherit;
+    margin: 0;
   }
 
   .sec-head .rule {

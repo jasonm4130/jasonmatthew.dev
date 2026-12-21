@@ -1,5 +1,5 @@
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
-import { beforeAll, describe, it, expect } from 'vitest';
+import { beforeAll, describe, it, expect, vi } from 'vitest';
 import KindTag from '@components/notebook/KindTag.astro';
 import CrossTag from '@components/notebook/CrossTag.astro';
 import ThreadCard from '@components/notebook/ThreadCard.astro';
@@ -7,6 +7,7 @@ import StreamRow from '@components/notebook/StreamRow.astro';
 import ThreadPieceRow from '@components/notebook/ThreadPieceRow.astro';
 import ProjectRow from '@components/notebook/ProjectRow.astro';
 import NowRow from '@components/notebook/NowRow.astro';
+import Footer from '@components/Footer.astro';
 import Breadcrumb from '@components/notebook/Breadcrumb.astro';
 
 let container: AstroContainer;
@@ -124,5 +125,28 @@ describe('Breadcrumb', () => {
     expect(html).toContain('href="/threads"');
     expect(html).toContain('aria-current="page"');
     expect(html).toContain('Systems &amp; infrastructure');
+  });
+});
+
+describe('Footer commit SHA', () => {
+  const render = async (env: Record<string, string>) => {
+    vi.stubEnv('WORKERS_CI_COMMIT_SHA', env.WORKERS_CI_COMMIT_SHA ?? '');
+    vi.stubEnv('GITHUB_SHA', env.GITHUB_SHA ?? '');
+    const html = await container.renderToString(Footer);
+    vi.unstubAllEnvs();
+    return html;
+  };
+
+  it('prefers the Workers Builds SHA, shortened', async () => {
+    const html = await render({ WORKERS_CI_COMMIT_SHA: 'abcdef1234567', GITHUB_SHA: '7654321fedcba' });
+    expect(html).toContain('>abcdef1</span>');
+  });
+
+  it('falls back to the GitHub Actions SHA', async () => {
+    expect(await render({ GITHUB_SHA: '7654321fedcba' })).toContain('>7654321</span>');
+  });
+
+  it('renders no SHA element when neither is set', async () => {
+    expect(await render({})).not.toContain('class="sha"');
   });
 });
