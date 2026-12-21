@@ -8,7 +8,7 @@
 // Fail-closed by design: Astro 5's reference() no longer validates existence at
 // build time (it silently yields undefined), so cross-entry integrity is enforced
 // here and throws — a broken thread slug, a gapped series, or a related link to a
-// missing/unpublished entry fails the build rather than shipping a dead surface.
+// missing or draft entry fails the build rather than shipping a dead surface.
 
 export interface RelatedLink {
   label: string;
@@ -26,7 +26,8 @@ export interface GraphEntry {
   series?: string;
   seriesOrder?: number;
   related?: RelatedLink[];
-  /** Result of the publish-visibility check (draft + scheduling aware). */
+  draft: boolean;
+  /** Whether this build shows the entry (see isVisible in article-publish.mjs). */
   published: boolean;
 }
 
@@ -59,7 +60,9 @@ class ContentGraphError extends Error {
  * Throws on any referential-integrity violation across the whole content graph:
  *   1. a `threads` slug absent from the controlled vocabulary
  *   2. a `series`/`seriesOrder` pairing that is incomplete, duplicated or gapped
- *   3. a `related` link to an internal entry that is missing or unpublished
+ *   3. a `related` link to an internal entry that is missing, or a draft while the
+ *      linking entry is not. A link to a scheduled entry is allowed: pages omit it
+ *      until the target is published.
  * Returns void on success. Callers (build gate, pages) treat a throw as a hard
  * build failure.
  */
@@ -119,9 +122,9 @@ export function validateContentGraph(entries: GraphEntry[], threadSlugs: Readonl
           `${entry.collection}/${entry.id} has a related link to "${link.href}" but no such entry exists.`,
         );
       }
-      if (!found.published) {
+      if (found.draft && !entry.draft) {
         throw new ContentGraphError(
-          `${entry.collection}/${entry.id} has a related link to "${link.href}" which is not published — drop the link or publish the target.`,
+          `${entry.collection}/${entry.id} has a related link to "${link.href}" which is a draft — drop the link or set draft: false on the target.`,
         );
       }
     }

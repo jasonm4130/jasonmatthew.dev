@@ -1,9 +1,9 @@
 ---
 import { getCollection } from 'astro:content';
 import BaseLayout from '@layouts/BaseLayout.astro';
-import { getAllTags, isPublished } from '@utils/data-utils';
+import { getAllTags, isVisible } from '@utils/data-utils';
 
-const posts = await getCollection('blog', isPublished);
+const posts = await getCollection('blog', isVisible);
 const tags = getAllTags(posts);
 const sortedTags = [...tags.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 ---

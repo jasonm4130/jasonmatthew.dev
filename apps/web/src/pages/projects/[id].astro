@@ -1,7 +1,7 @@
 ---
 import type { GetStaticPaths, InferGetStaticPropsType } from 'astro';
 import { getCollection, render } from 'astro:content';
-import { isPublished } from '@utils/data-utils';
+import { isVisible } from '@utils/data-utils';
 import { parseInternalHref } from '@utils/content-graph';
 import { getContentGraph, getThread } from '@utils/content-graph-astro';
 import BaseLayout from '@layouts/BaseLayout.astro';
@@ -9,7 +9,7 @@ import ExternalLink from '@icons/ExternalLink.astro';
 import GitHub from '@icons/GitHub.astro';
 
 export const getStaticPaths = (async () => {
-  const projects = await getCollection('projects', isPublished);
+  const projects = await getCollection('projects', isVisible);
   return projects.map((project) => ({ params: { id: project.id }, props: { project } }));
 }) satisfies GetStaticPaths;
 
@@ -17,9 +17,8 @@ type Props = InferGetStaticPropsType<typeof getStaticPaths>;
 const { project } = Astro.props as Props;
 const { Content } = await render(project);
 
-// Related cross-links, gated on the target being published. The build gate already
-// fails closed on a related link to a missing/unpublished entry, so this is defence
-// in depth: internal links resolve to a published entry, external links pass through.
+// Related cross-links: an internal link to an entry this build does not show (a
+// scheduled one, say) is omitted; external links pass through.
 const graph = await getContentGraph();
 const publishedKeys = new Set(graph.all.filter((e) => e.published).map((e) => `${e.collection}:${e.id}`));
 const related = (project.data.related ?? []).filter((link) => {
