@@ -20,11 +20,16 @@ related:
     href: /writing/formrecap-cloudflare-architecture
 ---
 
-<img
-  src="/images/projects/formrecap-hero.png"
+import { Image } from 'astro:assets';
+import formrecapHero from '@/assets/projects/formrecap-hero.png';
+
+<Image
+  src={formrecapHero}
   alt="FormRecap landing page showing the form abandonment recovery pipeline"
-  width="1400"
-  height="900"
+  widths={[480, 704, 1056, 1400]}
+  sizes="(max-width: 767px) calc(100vw - 2rem), 704px"
+  loading="eager"
+  fetchpriority="high"
 />
 
 ## The Problem

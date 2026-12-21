@@ -20,11 +20,16 @@ threads:
   - side-projects
 ---
 
-<img
-  src="/images/projects/goblins-parlour-hero.png"
+import { Image } from 'astro:assets';
+import goblinsParlourHero from '@/assets/projects/goblins-parlour-hero.png';
+
+<Image
+  src={goblinsParlourHero}
   alt="The Goblin's Game Parlour: the game catalogue, where you pick a tabletop game to ask the Rules Goblin about"
-  width="1200"
-  height="1613"
+  widths={[480, 704, 1200]}
+  sizes="(max-width: 767px) calc(100vw - 2rem), 704px"
+  loading="eager"
+  fetchpriority="high"
 />
 
 ## The Problem

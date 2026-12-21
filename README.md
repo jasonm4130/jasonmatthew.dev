@@ -22,7 +22,7 @@ OG images are rendered with Satori and committed to the repo. No CMS. Content li
 | Styling   | [Tailwind CSS v4](https://tailwindcss.com) via `@tailwindcss/vite`                          |
 | Content   | MDX with Zod-validated schemas                                                              |
 | Highlight | [Expressive Code](https://expressive-code.com) with a self-hosted Krypton theme             |
-| Fonts     | Sora (headings) + Libre Baskerville (body) + Monaspace Neon (UI) + Monaspace Krypton (code) |
+| Fonts     | Sora (headings) + Libre Baskerville (body) + Monaspace subsets as Notebook Mono / Code      |
 | OG Images | [Satori](https://github.com/vercel/satori) + resvg-js (pre-generated, committed)            |
 | Deploy    | [Cloudflare Workers](https://workers.cloudflare.com) with static assets (`wrangler deploy`) |
 | Monorepo  | [Turborepo](https://turbo.build) + pnpm workspaces                                          |

@@ -16,11 +16,16 @@ threads:
   - side-projects
 ---
 
-<img
-  src="/images/projects/holiday-hero.png"
+import { Image } from 'astro:assets';
+import holidayHero from '@/assets/projects/holiday-hero.png';
+
+<Image
+  src={holidayHero}
   alt="My Next Public Holiday showing Anzac Day countdown for Australia"
-  width="1400"
-  height="900"
+  widths={[480, 704, 1056, 1400]}
+  sizes="(max-width: 767px) calc(100vw - 2rem), 704px"
+  loading="eager"
+  fetchpriority="high"
 />
 
 ## The Idea
