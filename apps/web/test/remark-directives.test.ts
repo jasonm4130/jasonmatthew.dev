@@ -1,13 +1,15 @@
 import { describe, it, expect, beforeAll } from 'vitest';
-import { createMarkdownProcessor, type MarkdownProcessor } from '@astrojs/markdown-remark';
+import { createMarkdownProcessor, isUnifiedProcessor, type MarkdownRenderer } from '@astrojs/markdown-remark';
 import config from '../astro.config.mjs';
 
 // Parses real markdown through Astro's processor with the site's own remark plugin
 // list, so what the directive parser actually emits (and the plugin order) is under test.
-let processor: MarkdownProcessor;
+let processor: MarkdownRenderer;
 beforeAll(async () => {
+  const { processor: siteProcessor } = config.markdown!;
+  if (!siteProcessor || !isUnifiedProcessor(siteProcessor)) throw new Error('expected the unified() processor');
   processor = await createMarkdownProcessor({
-    remarkPlugins: config.markdown!.remarkPlugins,
+    remarkPlugins: siteProcessor.options.remarkPlugins,
     syntaxHighlight: false,
   });
 });

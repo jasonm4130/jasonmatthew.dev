@@ -1,0 +1,254 @@
+{
+  "routes": [
+    "/",
+    "/404.html",
+    "/about/",
+    "/contact/",
+    "/now/",
+    "/projects/",
+    "/rss.xml",
+    "/sitemap-0.xml",
+    "/sitemap-index.xml",
+    "/tags/",
+    "/threads/",
+    "/writing/"
+  ],
+  "headingIds": {
+    "/projects/cloudflare-terraform/": [
+      "why-terraform-for-personal-infrastructure",
+      "what-it-manages",
+      "zero-secrets-on-disk",
+      "provider-gaps-and-stopgaps",
+      "quality-gates"
+    ],
+    "/projects/formrecap-lora-classifier/": [
+      "the-problem",
+      "the-approach",
+      "what-actually-mattered",
+      "the-constraint-that-shaped-production",
+      "engineering-notes",
+      "live-demo"
+    ],
+    "/projects/formrecap/": [
+      "the-problem",
+      "the-solution",
+      "architecture",
+      "interesting-technical-decisions",
+      "durable-objects-for-abandonment-detection",
+      "the-sendbeacon-cors-trick",
+      "per-customer-encryption",
+      "the-sprint",
+      "what-i-learned"
+    ],
+    "/projects/goblins-game-parlour/": [
+      "the-problem",
+      "the-solution",
+      "how-it-works",
+      "interesting-technical-decisions",
+      "hybrid-retrieval-beats-either-leg-alone",
+      "heading-bounded-chunking",
+      "per-session-isolation-via-durable-objects",
+      "testing-the-prompt-injection-defence",
+      "stopping-the-voice-from-becoming-a-free-tts-api",
+      "what-i-took-from-it"
+    ],
+    "/projects/jasonmatthew-dev/": ["why-build-your-own", "technical-decisions", "pre-commit-quality"],
+    "/projects/mynextpublicholiday/": ["the-idea", "features", "the-leave-optimizer", "technical-details"],
+    "/projects/pipespy/": [
+      "how-it-started",
+      "what-it-does",
+      "the-three-thread-model",
+      "the-stderr-problem",
+      "format-detection-and-highlighting",
+      "automated-distribution",
+      "what-i-learned"
+    ],
+    "/projects/skopia/": [
+      "the-problem",
+      "the-solution",
+      "how-it-works",
+      "interesting-technical-decisions",
+      "the-rollup-pipeline-replaced-itself",
+      "the-10-second-nap-that-ate-my-pageviews",
+      "nine-bugs-you-can-only-meet-in-production",
+      "an-analytics-tool-has-to-keep-its-own-hands-clean",
+      "what-i-took-from-it"
+    ],
+    "/projects/sort-algorithms/": [
+      "how-it-started",
+      "why-it-actually-matters",
+      "what-it-does",
+      "the-fun-ones",
+      "why-i-built-it-this-way"
+    ],
+    "/writing/ai-memory-is-cosmetic/": [
+      "what-memory-would-actually-be",
+      "the-spectrum",
+      "why-the-confusion-is-everywhere",
+      "what-zone-4-actually-looks-like",
+      "so-i-am-building-the-smallest-real-version"
+    ],
+    "/writing/ai-wont-replace-your-seniors/": [
+      "the-productivity-illusion",
+      "its-about-skill-not-title",
+      "the-overwhelm-problem",
+      "the-learning-gap",
+      "learning-vs-delivering",
+      "what-this-means-for-managers",
+      "the-bifurcation"
+    ],
+    "/writing/claude-code-workflow-model-guard/": [
+      "the-default-that-costs-you",
+      "this-is-a-known-sharp-edge",
+      "discipline-does-not-survive-a-map",
+      "the-guard",
+      "hooks-as-policy-not-reminders",
+      "the-numbers"
+    ],
+    "/writing/cloudformation-surgical-recovery/": [
+      "the-fork-in-the-road",
+      "why-surgical-won",
+      "run-the-backup-anyway",
+      "the-technique",
+      "the-iteration-loop",
+      "when-to-reach-for-this",
+      "where-aws-documents-this-in-halves",
+      "reach-for-it"
+    ],
+    "/writing/decision-model-rerankers/": [
+      "the-technique-single-call-listwise-reranking-and-inline-gating",
+      "what-we-found-across-four-corpora-608-queries-16-arms",
+      "macro-average-leaderboard-4-corpora-equally-weighted",
+      "per-corpus-ndcg10-and-pooled-significance-n--574",
+      "three-traps-when-implementing-this",
+      "trap-1-hard-argmax-gating-inside-a-20-candidate-call-backfires",
+      "trap-2-gateway-schema-mismatches-cause-silent-http-200-collapse",
+      "trap-3-batched-index-bleed-and-position-bias",
+      "practical-decision-rule",
+      "what-this-doesnt-tell-you"
+    ],
+    "/writing/durable-lambda-deployment-gotcha/": [
+      "what-happened",
+      "why-it-happens-the-replay-model",
+      "the-alias-mismatch-problem",
+      "this-isnt-purely-a-bug-its-a-gotcha",
+      "how-the-replay-model-works-in-detail",
+      "what-breaks-determinism",
+      "the-fix-version-pinned-deployments",
+      "what-this-means-for-your-cicd",
+      "the-takeaway"
+    ],
+    "/writing/fine-tuning-llama-form-abandonment-classification/": [
+      "why-fine-tune",
+      "the-first-model",
+      "the-constraint-that-shaped-the-architecture",
+      "calibration-the-part-that-actually-mattered",
+      "the-complete-picture",
+      "what-id-do-differently"
+    ],
+    "/writing/formrecap-cloudflare-architecture/": [
+      "the-architecture",
+      "the-snippet",
+      "durable-objects-for-session-tracking",
+      "the-sendbeacon-cors-trick",
+      "per-customer-encryption",
+      "what-surprised-me",
+      "the-infrastructure-gap",
+      "would-i-use-this-stack-again"
+    ],
+    "/writing/home-cooked-software/": [
+      "the-idea-is-old-only-the-price-changed",
+      "why-the-market-was-never-going-to-build-it",
+      "the-achievable-session-feature-concretely",
+      "it-was-a-one-line-change-and-that-is-the-whole-point",
+      "the-part-that-is-genuinely-hard",
+      "build-the-thing-that-fits-you"
+    ],
+    "/writing/s3-vectors-in-production/": [
+      "what-we-just-shipped",
+      "the-math-we-ran",
+      "the-five-options-we-evaluated",
+      "then-s3-vectors-landed",
+      "the-architecture-today",
+      "what-surprised-us",
+      "better-than-expected",
+      "worse-than-expected",
+      "partnership-dynamics",
+      "the-piece-we-still-own",
+      "when-this-is-right-for-you",
+      "when-s3-vectors-is-the-right-call",
+      "when-it-isnt",
+      "the-shape-that-fit-us",
+      "see-us-at-aws-summit-sydney",
+      "the-takeaway"
+    ],
+    "/writing/terraform-for-cloudflare/": [
+      "whats-managed-and-what-isnt",
+      "file-organisation",
+      "zero-secrets",
+      "provider-gaps-and-stopgaps",
+      "zone-settings-as-a-baseline",
+      "disaster-recovery",
+      "drift-detection",
+      "is-this-overkill"
+    ],
+    "/writing/the-3-2-1-ai-engineering-manager/": [
+      "3-patterns",
+      "1-management-experience-is-the-best-predictor-of-ai-success",
+      "2-autonomy-is-useless-without-a-definition-of-done",
+      "3-context-beats-model-size-every-time",
+      "2-predictions",
+      "1-ac-driven-development-will-replace-the-tdd-hype",
+      "2-the-senior-engineer-title-will-bifurcate",
+      "1-experiment"
+    ],
+    "/writing/the-one-on-one-that-actually-changed-something/": [
+      "the-status-update-trap",
+      "what-actually-works",
+      "they-go-where-the-discomfort-is",
+      "theyre-owned-by-the-report-not-the-manager",
+      "they-dont-always-need-a-neat-resolution",
+      "the-hard-conversations",
+      "the-patterns-i-keep-coming-back-to",
+      "the-compound-effect"
+    ],
+    "/writing/the-side-project-as-a-management-tool/": [
+      "the-drift",
+      "what-actually-transfers",
+      "empathy-you-cant-fake",
+      "the-meta-point"
+    ],
+    "/writing/what-a-second-model-family-catches/": [
+      "the-flattering-version",
+      "the-blind-replay",
+      "the-control",
+      "claude-would-have-caught-it-didnt-survive",
+      "what-im-changing",
+      "what-this-doesnt-tell-you"
+    ],
+    "/writing/what-is-a-senior/": [
+      "the-force-multiplier",
+      "impact",
+      "mentoring",
+      "knowledge",
+      "judgment",
+      "communication",
+      "being-amenable",
+      "empathy",
+      "belief-in-the-goal",
+      "the-hiring-problem",
+      "were-all-figuring-this-out"
+    ],
+    "/writing/zero-secrets-in-git/": [
+      "this-is-not-a-one-off",
+      "the-typical-approach-and-why-it-breaks",
+      "what-i-actually-do-1password-cli--op-run",
+      "the-envop-file-committed-to-git",
+      "the-makefile-also-committed",
+      "the-workflow",
+      "why-this-is-better-than-env-files",
+      "it-works-with-everything",
+      "the-lesson"
+    ]
+  }
+}
