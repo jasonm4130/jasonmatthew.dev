@@ -8,6 +8,7 @@
   test also fails the build and the `pr-checks` workflow.
 - After a build, `pnpm -F @jasonmatthew/web test:dist` checks `dist/` (routes, heading IDs
   against `apps/web/dist-test/snapshot.json`, draft and scheduled leaks). `pr-checks` runs it.
+  Give it the same `WORKERS_CI*` environment as the build: that decides which it expects.
 - Deploy is **Cloudflare Workers static assets** (`apps/web/wrangler.jsonc`,
   `wrangler deploy`), not Cloudflare Pages. Don't reach for `wrangler pages …` or
   Pages-only config.
@@ -20,8 +21,23 @@
   paper **and** surface, in both themes. Fix the token, never bypass the gate.
 - Referential integrity is build-time and fail-closed (`apps/web/astro.config.mjs` →
   `apps/web/src/utils/content-graph.ts`): an unknown thread slug, a gapped/duplicate
-  `seriesOrder`, or a `related` link to a missing/unpublished entry fails the build.
-  Every new surface reuses the `isPublished` invariant so drafts can't leak.
+  `seriesOrder`, a `related` link to a missing entry, or one from a non-draft to a draft
+  fails the build. A `related` or body link to a scheduled entry is left out until its date.
+
+## Publishing
+
+- One rule, in `apps/web/src/utils/article-publish.mjs`: an article or project is public
+  only with an explicit `draft: false` and a `publishDate` that has arrived (midnight in
+  Brisbane). Otherwise it has no page, listing, feed, tag, sitemap entry or link. Pages
+  and feeds filter with `isVisible`; use it on every new surface.
+- The nightly rebuild (`scheduled-rebuild.yml`) publishes a scheduled entry on its date.
+  Its OG image is committed and reachable before then.
+- A preview build (a Workers Builds build of any branch but `main`) shows drafts and
+  scheduled entries, sends `noindex` and is marked "Preview". Everything else, including
+  GitHub Actions and local builds, is production. The dev server shows scheduled entries,
+  not drafts.
+- Unfinished drafts are kept in the private `prose-editor` repo, not here. This repo is
+  public.
 
 ## Code
 
@@ -31,6 +47,7 @@
 ## Content
 
 - `content:` is an in-use commit type here, alongside the conventional set.
+- Start a new post with `uv run post new <slug>` in `~/Code/prose-editor`.
 - Read `docs/design-system.md` before authoring article MDX — it documents the prose
   furniture (`:::note[Label]` callouts, `[^n]` footnotes rendered as Tufte margin
   notes) and the Krypton code-theme token roles.

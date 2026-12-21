@@ -54,6 +54,7 @@ The evidence says a **usable tool plus an opinionated writeup** is the shape tha
 `scripts/syndicate-devto.mjs` — mirrors published articles to dev.to with `canonical_url` pointing home.
 
 - **Dry run by default.** `--publish` to actually mirror.
+- **Published articles only:** `draft: false` and a publish date that has arrived, the same rule the site uses.
 - **Delay gate:** skips anything published within `SYNDICATE_DELAY_DAYS` (default 5).
 - **Idempotency by interrogation, not state:** it asks dev.to what it already has and matches on `canonical_url`. It does _not_ keep a state file in the repo — a stale state file is the documented way these pipelines end up spamming the API.
 - **Refuses to mangle MDX:** any article containing JSX components is skipped with a warning rather than mirrored broken.
