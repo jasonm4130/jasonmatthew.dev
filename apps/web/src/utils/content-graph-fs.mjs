@@ -10,17 +10,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, extname, sep } from 'node:path';
 import matter from 'gray-matter';
-import { isPublished } from './article-publish.mjs';
-
-/** @param {unknown} value @returns {Date | null} */
-function toDate(value) {
-  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value;
-  if (typeof value === 'string') {
-    const d = new Date(value);
-    return Number.isNaN(d.getTime()) ? null : d;
-  }
-  return null;
-}
+import { isPublished, publishState } from './article-publish.mjs';
 
 /**
  * @param {string} dir absolute path to a content collection dir
@@ -40,7 +30,7 @@ function readCollection(dir, collection, now) {
     const ext = extname(String(name));
     if (ext !== '.md' && ext !== '.mdx') continue;
     const id = String(name).slice(0, -ext.length).split(sep).join('/');
-    const { data } = matter(readFileSync(join(dir, String(name)), 'utf8'));
+    const { data } = matter(readFileSync(join(dir, String(name)), 'utf8'), {});
     entries.push({
       id,
       collection,
@@ -50,7 +40,7 @@ function readCollection(dir, collection, now) {
       series: typeof data.series === 'string' ? data.series : undefined,
       seriesOrder: typeof data.seriesOrder === 'number' ? data.seriesOrder : undefined,
       related: Array.isArray(data.related) ? data.related : undefined,
-      published: isPublished({ draft: data.draft === true, publishDate: toDate(data.publishDate) }, now),
+      published: isPublished(publishState(data), now),
     });
   }
   return entries;

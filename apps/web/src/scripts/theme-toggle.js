@@ -3,8 +3,16 @@
   var darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
   var reduceQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 
+  // Holds the choice when storage is blocked or full (SecurityError, quota).
+  var memoryTheme = null;
+
   function getStoredTheme() {
-    return typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEY) : null;
+    if (memoryTheme) return memoryTheme;
+    try {
+      return localStorage.getItem(STORAGE_KEY);
+    } catch {
+      return null;
+    }
   }
 
   function systemTheme() {
@@ -40,7 +48,12 @@
 
   // Commit an explicit choice: persist it, reflect it on the attribute + button.
   function applyChoice(next) {
-    localStorage.setItem(STORAGE_KEY, next);
+    try {
+      localStorage.setItem(STORAGE_KEY, next);
+      memoryTheme = null;
+    } catch {
+      memoryTheme = next;
+    }
     document.documentElement.setAttribute('data-theme', next);
     reflectPressed();
   }

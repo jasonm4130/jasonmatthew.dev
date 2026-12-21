@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Render mermaid .mmd source files to themed SVGs.
-// Outputs go to apps/web/public/diagrams/. Hardcoded sentinel colors from
+// Outputs go to apps/web/src/diagrams/. Hardcoded sentinel colors from
 // scripts/diagrams/mermaid.config.json are swapped for CSS variables so the
 // SVGs respond to the site's light/dark theme without re-rendering.
 

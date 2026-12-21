@@ -3,8 +3,8 @@ import siteConfig from '@data/site-config';
 
 const socialLabels: Record<string, string> = { github: 'GitHub', linkedin: 'LinkedIn', x: 'X' };
 const currentYear = new Date().getFullYear();
-// Cloudflare Pages/Workers Builds injects the commit SHA at build; absent locally.
-const commit = (process.env.CF_PAGES_COMMIT_SHA ?? '').slice(0, 7);
+// Workers Builds sets WORKERS_CI_COMMIT_SHA, GitHub Actions sets GITHUB_SHA; neither exists locally.
+const commit = (process.env.WORKERS_CI_COMMIT_SHA || process.env.GITHUB_SHA || '').slice(0, 7);
 ---
 
 <footer class="footx">

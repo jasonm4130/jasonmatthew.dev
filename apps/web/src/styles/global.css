@@ -1084,14 +1084,24 @@
   max-height: 0;
   opacity: 0;
   overflow: hidden;
+  /* hidden keeps the closed links out of the tab order; the delay lets the
+     close animation finish first */
+  visibility: hidden;
   transition:
     max-height 0.3s ease-out,
-    opacity 0.3s ease-out;
+    opacity 0.3s ease-out,
+    visibility 0s linear 0.3s;
 }
 
 .mobile-menu.is-open {
   max-height: 24rem;
   opacity: 1;
+  /* no delay on open, so the first link can take focus immediately */
+  visibility: visible;
+  transition:
+    max-height 0.3s ease-out,
+    opacity 0.3s ease-out,
+    visibility 0s;
 }
 
 /* ─── Mobile Menu Ruled Rows ─────────────────────────────── */

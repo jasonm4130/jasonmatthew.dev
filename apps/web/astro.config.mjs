@@ -18,7 +18,7 @@ import { readContentGraph } from './src/utils/content-graph-fs.mjs';
 import { validateContentGraph } from './src/utils/content-graph.ts';
 import { THREAD_SLUGS } from './src/data/threads.ts';
 
-// Scheduled posts (draft:false but future-dated) keep a live /blog/<slug>/ page
+// Scheduled posts (draft:false but future-dated) keep a live /writing/<slug>/ page
 // for OG-image generation + in-situ review, but must stay out of the sitemap.
 const articlesDir = fileURLToPath(new URL('../../packages/content/articles', import.meta.url));
 const projectsDir = fileURLToPath(new URL('../../packages/content/projects', import.meta.url));
