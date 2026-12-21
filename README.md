@@ -18,7 +18,7 @@ OG images are rendered with Satori and committed to the repo. No CMS. Content li
 
 | Layer     | Tech                                                                                        |
 | --------- | ------------------------------------------------------------------------------------------- |
-| Framework | [Astro 5](https://astro.build) with TypeScript strict mode                                  |
+| Framework | [Astro 7](https://astro.build) with TypeScript strict mode                                  |
 | Styling   | [Tailwind CSS v4](https://tailwindcss.com) via `@tailwindcss/vite`                          |
 | Content   | MDX with Zod-validated schemas                                                              |
 | Highlight | [Expressive Code](https://expressive-code.com) with a self-hosted Krypton theme             |
@@ -38,7 +38,7 @@ scripts/               OG image generation and build tooling
 
 ## Getting Started
 
-**Prerequisites:** Node 22+ and pnpm 10+
+**Prerequisites:** the Node version in `.nvmrc` and pnpm 10+
 
 ```bash
 pnpm install           # Install dependencies

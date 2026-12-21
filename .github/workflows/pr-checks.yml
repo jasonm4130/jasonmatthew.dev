@@ -33,3 +33,5 @@ jobs:
       # ref, a typecheck error, or a build failure fails the PR here rather than
       # surfacing only in the scheduled deployment.
       - run: pnpm turbo build --filter=@jasonmatthew/web
+      # Routes, heading anchors and draft/scheduled leaks, read from the built dist/.
+      - run: pnpm -F @jasonmatthew/web test:dist

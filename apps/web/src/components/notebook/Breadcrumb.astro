@@ -16,16 +16,16 @@ const last = items.length - 1;
 
 <nav class:list={['crumb', className]} aria-label="Breadcrumb" {...rest}>
   {
-    items.map((item, i) => (
-      <>
-        {i > 0 && <span class="sep">/</span>}
-        {item.href && i !== last ? (
-          <a href={item.href}>{item.label}</a>
-        ) : (
-          <span aria-current={i === last ? 'page' : undefined}>{item.label}</span>
-        )}
-      </>
-    ))
+    /* An array, not a fragment: Astro 7 keeps the newlines between fragment
+       children as spaces, which would widen the gap around each separator. */
+    items.map((item, i) => [
+      i > 0 && <span class="sep">/</span>,
+      item.href && i !== last ? (
+        <a href={item.href}>{item.label}</a>
+      ) : (
+        <span aria-current={i === last ? 'page' : undefined}>{item.label}</span>
+      ),
+    ])
   }
 </nav>
 

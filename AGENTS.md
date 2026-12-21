@@ -6,6 +6,8 @@
   `pnpm -F @jasonmatthew/web test` (Vitest in `apps/web/test/` + the `article-publish`
   node:test) or `turbo test`. `build` depends on `test` in `turbo.json`, so a broken
   test also fails the build and the `pr-checks` workflow.
+- After a build, `pnpm -F @jasonmatthew/web test:dist` checks `dist/` (routes, heading IDs
+  against `apps/web/dist-test/snapshot.json`, draft and scheduled leaks). `pr-checks` runs it.
 - Deploy is **Cloudflare Workers static assets** (`apps/web/wrangler.jsonc`,
   `wrangler deploy`), not Cloudflare Pages. Don't reach for `wrangler pages …` or
   Pages-only config.

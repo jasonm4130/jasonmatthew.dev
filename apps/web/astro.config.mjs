@@ -1,6 +1,7 @@
 import { defineConfig, fontProviders } from 'astro/config';
 import expressiveCode from 'astro-expressive-code';
 import mdx from '@astrojs/mdx';
+import { unified } from '@astrojs/markdown-remark';
 import sitemap from '@astrojs/sitemap';
 import tailwindcss from '@tailwindcss/vite';
 import rehypeSlug from 'rehype-slug';
@@ -32,6 +33,9 @@ validateContentGraph(readContentGraph(articlesDir, projectsDir), THREAD_SLUGS);
 
 export default defineConfig({
   site: 'https://jasonmatthew.dev',
+  // Astro 7 defaults to JSX whitespace rules, which drop the space between inline
+  // elements split across lines. Keep the HTML-aware rules the templates are written for.
+  compressHTML: true,
   vite: {
     plugins: [tailwindcss()],
   },
@@ -102,85 +106,86 @@ export default defineConfig({
   // Self-host all three brand faces at build (copied to _astro/fonts) via the
   // Fontsource provider — zero runtime third-party font requests, automatic
   // preload links + metric-matched fallbacks for zero CLS. All SIL OFL 1.1.
-  // Still `experimental.fonts` in Astro 5.18; the `cssVariable`s are consumed
-  // by src/styles/global.css (--font-sans/-serif/-mono resolve to these).
-  experimental: {
-    fonts: [
-      {
-        provider: fontProviders.fontsource(),
-        name: 'Sora',
-        cssVariable: '--font-sora',
-        weights: [400, 600, 700],
-        styles: ['normal'],
-        subsets: ['latin'],
-        fallbacks: ['system-ui', 'sans-serif'],
+  // The `cssVariable`s are consumed by src/styles/global.css (--font-sans/-serif/-mono resolve to these).
+  fonts: [
+    {
+      provider: fontProviders.fontsource(),
+      name: 'Sora',
+      cssVariable: '--font-sora',
+      weights: [400, 600, 700],
+      styles: ['normal'],
+      subsets: ['latin'],
+      fallbacks: ['system-ui', 'sans-serif'],
+    },
+    {
+      provider: fontProviders.fontsource(),
+      name: 'Libre Baskerville',
+      cssVariable: '--font-libre',
+      weights: [400, 700],
+      styles: ['normal', 'italic'],
+      subsets: ['latin'],
+      fallbacks: ['Georgia', 'serif'],
+    },
+    // The mono faces are local subsets of Monaspace (Latin, arrows, box drawing;
+    // calt/texture healing kept), renamed as the OFL requires. Regenerate with
+    // `uv run scripts/subset-fonts.py` from the repo root.
+    {
+      provider: fontProviders.local(),
+      name: 'Notebook Mono',
+      cssVariable: '--font-mono-neon',
+      options: {
+        variants: [
+          { weight: 400, style: 'normal', src: ['./src/assets/fonts/notebook-mono-400.woff2'] },
+          { weight: 700, style: 'normal', src: ['./src/assets/fonts/notebook-mono-700.woff2'] },
+        ],
       },
-      {
-        provider: fontProviders.fontsource(),
-        name: 'Libre Baskerville',
-        cssVariable: '--font-libre',
-        weights: [400, 700],
-        styles: ['normal', 'italic'],
-        subsets: ['latin'],
-        fallbacks: ['Georgia', 'serif'],
+      fallbacks: ['ui-monospace', 'monospace'],
+    },
+    {
+      // The code face — Krypton, the "mechanical" Monaspace member; used only by
+      // article/project code frames + inline `code`. Both are regular weight only:
+      // the code themes set no bold token.
+      provider: fontProviders.local(),
+      name: 'Notebook Code',
+      cssVariable: '--font-mono-krypton',
+      options: {
+        variants: [{ weight: 400, style: 'normal', src: ['./src/assets/fonts/notebook-code-400.woff2'] }],
       },
-      // The mono faces are local subsets of Monaspace (Latin, arrows, box drawing;
-      // calt/texture healing kept), renamed as the OFL requires. Regenerate with
-      // `uv run scripts/subset-fonts.py` from the repo root.
-      {
-        provider: fontProviders.local(),
-        name: 'Notebook Mono',
-        cssVariable: '--font-mono-neon',
-        options: {
-          variants: [
-            { weight: 400, style: 'normal', src: ['./src/assets/fonts/notebook-mono-400.woff2'] },
-            { weight: 700, style: 'normal', src: ['./src/assets/fonts/notebook-mono-700.woff2'] },
-          ],
-        },
-        fallbacks: ['ui-monospace', 'monospace'],
-      },
-      {
-        // The code face — Krypton, the "mechanical" Monaspace member; used only by
-        // article/project code frames + inline `code`. Both are regular weight only:
-        // the code themes set no bold token.
-        provider: fontProviders.local(),
-        name: 'Notebook Code',
-        cssVariable: '--font-mono-krypton',
-        options: {
-          variants: [{ weight: 400, style: 'normal', src: ['./src/assets/fonts/notebook-code-400.woff2'] }],
-        },
-        fallbacks: ['ui-monospace', 'monospace'],
-      },
-    ],
-  },
+      fallbacks: ['ui-monospace', 'monospace'],
+    },
+  ],
   markdown: {
-    // Order matters: remark-container-directive parses `:::` syntax that remark-callouts then
-    // remaps; remark-sidenotes rewrites GFM footnotes into gutter margin notes;
-    // reading-time counts words last.
-    remarkPlugins: [
-      remarkContainerDirective,
-      remarkCallouts,
-      remarkRewriteDraftLinks,
-      remarkSidenotes,
-      remarkReadingTime,
-    ],
-    rehypePlugins: [
-      rehypeSvgDimensions,
-      rehypeSlug,
-      [
-        rehypeAutolinkHeadings,
-        {
-          behavior: 'append',
-          properties: { class: 'heading-anchor', ariaLabel: 'Link to this section' },
-          content: {
-            type: 'element',
-            tagName: 'span',
-            properties: { class: 'heading-anchor-icon', ariaHidden: 'true' },
-            children: [{ type: 'text', value: '#' }],
-          },
-        },
+    // The remark/rehype pipeline rather than Astro 7's default (Sätteri): the plugins
+    // below are unified plugins. `.mdx` inherits it through mdx().
+    processor: unified({
+      // Order matters: remark-container-directive parses `:::` syntax that remark-callouts then
+      // remaps; remark-sidenotes rewrites GFM footnotes into gutter margin notes;
+      // reading-time counts words last.
+      remarkPlugins: [
+        remarkContainerDirective,
+        remarkCallouts,
+        remarkRewriteDraftLinks,
+        remarkSidenotes,
+        remarkReadingTime,
       ],
-    ],
+      rehypePlugins: [
+        rehypeSvgDimensions,
+        rehypeSlug,
+        [
+          rehypeAutolinkHeadings,
+          {
+            behavior: 'append',
+            properties: { class: 'heading-anchor', ariaLabel: 'Link to this section' },
+            content: {
+              type: 'element',
+              tagName: 'span',
+              properties: { class: 'heading-anchor-icon', ariaHidden: 'true' },
+              children: [{ type: 'text', value: '#' }],
+            },
+          },
+        ],
+      ],
+    }),
     // Code highlighting is owned by Expressive Code (integration above), not Shiki —
     // no `shikiConfig` here.
   },
