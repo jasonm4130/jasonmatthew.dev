@@ -12,7 +12,7 @@ Personal portfolio and blog for [Jason Matthew](https://jasonmatthew.dev). Brisb
 
 The site publishes writing on production AI systems, engineering leadership, and platform architecture. It also serves as a portfolio of side projects. The technical choices here reflect the same decisions I make in my day job: static-first where possible, edge-deployed, no unnecessary runtime dependencies.
 
-OG images are generated at build time via Satori. No CMS. Content lives in MDX files under version control.
+OG images are rendered with Satori and committed to the repo. No CMS. Content lives in MDX files under version control.
 
 ## Tech Stack
 
@@ -23,7 +23,7 @@ OG images are generated at build time via Satori. No CMS. Content lives in MDX f
 | Content   | MDX with Zod-validated schemas                                                              |
 | Highlight | [Expressive Code](https://expressive-code.com) with a self-hosted Krypton theme             |
 | Fonts     | Sora (headings) + Libre Baskerville (body) + Monaspace Neon (UI) + Monaspace Krypton (code) |
-| OG Images | [Satori](https://github.com/vercel/satori) + resvg-js (build-time generation)               |
+| OG Images | [Satori](https://github.com/vercel/satori) + resvg-js (pre-generated, committed)            |
 | Deploy    | [Cloudflare Workers](https://workers.cloudflare.com) with static assets (`wrangler deploy`) |
 | Monorepo  | [Turborepo](https://turbo.build) + pnpm workspaces                                          |
 | Quality   | ESLint, Prettier, Husky + lint-staged                                                       |
@@ -43,7 +43,7 @@ scripts/               OG image generation and build tooling
 ```bash
 pnpm install           # Install dependencies
 pnpm dev               # Start dev server
-pnpm build             # Build for production (includes OG generation)
+pnpm build             # Test and build for production
 pnpm -F @jasonmatthew/web preview   # Preview production build
 ```
 
@@ -63,6 +63,14 @@ pnpm generate:diagrams # Regenerate architecture SVGs from scripts/diagrams/*.mm
 ```bash
 pnpm dlx @puppeteer/browsers install chrome-headless-shell
 ```
+
+## OG images
+
+`pnpm generate:og` writes `apps/web/public/og/` and the favicons. The pre-commit hook runs it and stages the output whenever anything under `packages/content/` is staged; the build does not generate images, and a test fails if a non-draft article or project has none.
+
+## Deployment
+
+Cloudflare Workers Builds deploys `main`. A GitHub Actions workflow (`scheduled-rebuild.yml`) also rebuilds and deploys nightly, so scheduled posts appear on their publish date.
 
 ## License
 
