@@ -5,10 +5,10 @@ import sitemap from '@astrojs/sitemap';
 import tailwindcss from '@tailwindcss/vite';
 import rehypeSlug from 'rehype-slug';
 import rehypeAutolinkHeadings from 'rehype-autolink-headings';
-import remarkDirective from 'remark-directive';
 import { fileURLToPath } from 'node:url';
 import remarkRewriteDraftLinks from './src/plugins/remark-rewrite-draft-links.mjs';
 import remarkReadingTime from './src/plugins/remark-reading-time.mjs';
+import remarkContainerDirective from './src/plugins/remark-container-directive.mjs';
 import remarkCallouts from './src/plugins/remark-callouts.mjs';
 import remarkSidenotes from './src/plugins/remark-sidenotes.mjs';
 import rehypeSvgDimensions from './src/plugins/rehype-svg-dimensions.mjs';
@@ -154,10 +154,16 @@ export default defineConfig({
     ],
   },
   markdown: {
-    // Order matters: remark-directive parses `:::` syntax that remark-callouts then
+    // Order matters: remark-container-directive parses `:::` syntax that remark-callouts then
     // remaps; remark-sidenotes rewrites GFM footnotes into gutter margin notes;
     // reading-time counts words last.
-    remarkPlugins: [remarkDirective, remarkCallouts, remarkRewriteDraftLinks, remarkSidenotes, remarkReadingTime],
+    remarkPlugins: [
+      remarkContainerDirective,
+      remarkCallouts,
+      remarkRewriteDraftLinks,
+      remarkSidenotes,
+      remarkReadingTime,
+    ],
     rehypePlugins: [
       rehypeSvgDimensions,
       rehypeSlug,
