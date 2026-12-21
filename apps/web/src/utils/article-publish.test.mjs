@@ -84,3 +84,20 @@ test('blogSlugFromUrl returns the numeric slug for pagination pages', () => {
   // no real post is numeric, so these are never in the scheduled set.
   assert.equal(blogSlugFromUrl('https://jasonmatthew.dev/writing/2/'), '2');
 });
+
+test('parseFrontmatter fails closed on malformed frontmatter', () => {
+  const cases = [
+    'no frontmatter',
+    '---\npublishDate: 2026-07-01\nunterminated',
+    '---\ntitle: X\n---\nx',
+    '---\npublishDate:\n---\nx',
+    '---\npublishDate: soon\n---\nx',
+    "---\npublishDate: 2026-07-01\ndraft: 'false'\n---\nx",
+    '---\npublishDate: 2026-07-01\ntags: [unclosed\n---\nx',
+  ];
+  for (const raw of cases) {
+    // Twice: gray-matter's cache would swallow the YAML error on a repeat parse.
+    assert.equal(isPublished(parseFrontmatter(raw), NOW), false, raw);
+    assert.equal(isPublished(parseFrontmatter(raw), NOW), false, raw);
+  }
+});

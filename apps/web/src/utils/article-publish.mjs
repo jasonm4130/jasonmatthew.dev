@@ -1,41 +1,50 @@
 // Single source of truth for build-time "is this article published yet" logic,
 // shared by the sitemap filter (astro.config.mjs) and the draft-link remark plugin
 // (plugins/remark-rewrite-draft-links.mjs). The runtime equivalent for Astro
-// content collections lives in data-utils.ts (isPublished), which uses the
-// Zod-parsed Date directly; keep the two in step.
+// content collections (data-utils.ts) calls isPublished here with the Zod-parsed
+// Date.
 //
-// Dependency-free: it hand-parses the two frontmatter fields it needs so it can
-// run in the Astro config, where the astro:content API is not available.
+// Plain .mjs (not TS) so it can run in the Astro config, where the astro:content
+// API is not available.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, extname, sep } from 'node:path';
+import matter from 'gray-matter';
 
 // Brisbane is UTC+10 year-round (no DST). A bare YYYY-MM-DD publishDate parses as
 // UTC midnight but authors mean midnight AEST, so shift "now" forward by the offset.
 export const BRISBANE_OFFSET_MS = 10 * 60 * 60 * 1000;
 
+// Requires a closing fence, and no language tag (gray-matter evaluates `---js`).
+const FRONTMATTER = /^\uFEFF?---\r?\n[\s\S]*?\r?\n---/;
+const UNREADABLE = Object.freeze({ draft: true, publishDate: null });
+
 /**
- * Targeted parser for the two frontmatter fields we need. Not a general YAML
- * parser, but it handles the forms a publishDate scalar can take — bare date,
- * quoted, ISO timestamp, and a trailing inline comment — matching how Astro's
- * loader + Zod z.coerce.date() would read them.
+ * Normalise parsed frontmatter into publish state. Fails closed: a missing or
+ * unparseable publishDate, or a non-boolean draft, reads as a draft.
+ * @param {Record<string, unknown>} data
+ * @returns {{ draft: boolean, publishDate: Date | null }}
+ */
+export function publishState({ draft = false, publishDate }) {
+  if (typeof draft !== 'boolean') return UNREADABLE;
+  if (!(publishDate instanceof Date) && typeof publishDate !== 'string') return UNREADABLE;
+  const date = new Date(publishDate);
+  if (Number.isNaN(date.getTime())) return UNREADABLE;
+  return { draft, publishDate: date };
+}
+
+/**
  * @param {string} raw full file contents
  * @returns {{ draft: boolean, publishDate: Date | null }}
  */
 export function parseFrontmatter(raw) {
-  const m = raw.match(/^---\r?\n([\s\S]*?)\r?\n---/);
-  const fm = m ? m[1] : '';
-  const draft = /^draft:\s*true\b/im.test(fm);
-  const dateM = fm.match(/^publishDate:\s*(.+?)\s*$/m);
-  let publishDate = null;
-  if (dateM) {
-    const value = dateM[1]
-      .replace(/\s+#.*$/, '') // strip a trailing YAML inline comment
-      .trim()
-      .replace(/^(['"])([\s\S]*)\1$/, '$2'); // strip matching surrounding quotes
-    const d = new Date(value);
-    if (!Number.isNaN(d.getTime())) publishDate = d;
+  if (!FRONTMATTER.test(raw)) return UNREADABLE;
+  try {
+    // The options object disables gray-matter's cache, which would otherwise
+    // return empty data (no throw) on a second parse of invalid YAML.
+    return publishState(matter(raw, {}).data);
+  } catch {
+    return UNREADABLE;
   }
-  return { draft, publishDate };
 }
 
 /**
