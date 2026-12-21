@@ -15,11 +15,16 @@ threads:
   - side-projects
 ---
 
-<img
-  src="/images/projects/sort-hero.png"
+import { Image } from 'astro:assets';
+import sortHero from '@/assets/projects/sort-hero.png';
+
+<Image
+  src={sortHero}
   alt="Sort Algorithms visualiser showing Merge Sort with animated bars and pseudocode"
-  width="1400"
-  height="900"
+  widths={[480, 704, 1056, 1400]}
+  sizes="(max-width: 767px) calc(100vw - 2rem), 704px"
+  loading="eager"
+  fetchpriority="high"
 />
 
 ## How It Started
