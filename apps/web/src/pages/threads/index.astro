@@ -4,7 +4,7 @@ import PageHead from '@components/notebook/PageHead.astro';
 import RailNote from '@components/notebook/RailNote.astro';
 import SectionBand from '@components/notebook/SectionBand.astro';
 import CrossTag from '@components/notebook/CrossTag.astro';
-import { getContentGraph, THREADS, type ResolvedEntry } from '@utils/content-graph-astro';
+import { getContentGraph, THREADS } from '@utils/content-graph-astro';
 import { dateRange, shortDate } from '@utils/dates';
 
 const graph = await getContentGraph();

@@ -8,12 +8,18 @@ interface Props {
 }
 
 const { project, variant } = Astro.props;
+
+// Non-breaking inside a name and before its dot, so a long stack wraps between names.
+const stack = project.technologies
+  .slice(0, 3)
+  .map((name) => name.replaceAll(' ', '\u00a0'))
+  .join('\u00a0· ');
 ---
 
 <a href={project.href} class:list={['proj-row', variant]}>
   <span class:list={['p-name', { live: !!project.liveUrl }]}>{project.title}</span>
   <span class="p-desc">{project.summary}</span>
-  <span class="p-stack">{project.technologies.slice(0, 3).join(' · ')}</span>
+  <span class="p-stack">{stack}</span>
 </a>
 
 <style>
@@ -28,12 +34,12 @@ const { project, variant } = Astro.props;
   }
 
   .home {
-    grid-template-columns: 200px 1fr auto;
+    grid-template-columns: 200px 1fr fit-content(280px);
     border-bottom: 1px solid var(--hair);
   }
 
   .index {
-    grid-template-columns: 190px 1fr auto;
+    grid-template-columns: 190px 1fr fit-content(280px);
     border-top: 1px solid var(--hair);
   }
 
@@ -81,7 +87,20 @@ const { project, variant } = Astro.props;
     font-family: var(--font-mono);
     font-size: 0.67rem;
     color: var(--faint);
-    white-space: nowrap;
+    text-align: right;
+  }
+
+  /* Too narrow for three columns: the stack drops under the description. */
+  @media (max-width: 1000px) {
+    .proj-row {
+      grid-template-columns: 190px 1fr;
+      row-gap: 6px;
+    }
+
+    .p-stack {
+      grid-column: 2;
+      text-align: left;
+    }
   }
 
   @media (max-width: 720px) {
