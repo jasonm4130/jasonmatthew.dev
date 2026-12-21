@@ -269,6 +269,8 @@ const dialogId = `diagram-dialog-${name}`;
     pz.reset({ animate: false });
 
     activeKeyHandler = (e: KeyboardEvent) => {
+      // Leave browser zoom (Cmd/Ctrl + - 0 =) and other chords alone.
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === '+' || e.key === '=') {
         pz.zoomIn();
         e.preventDefault();
@@ -282,6 +284,15 @@ const dialogId = `diagram-dialog-${name}`;
     };
     document.addEventListener('keydown', activeKeyHandler);
   }
+
+  function removeKeyHandler() {
+    if (!activeKeyHandler) return;
+    document.removeEventListener('keydown', activeKeyHandler);
+    activeKeyHandler = null;
+  }
+
+  // Navigating away (e.g. Back) swaps out an open dialog without a close event.
+  document.addEventListener('astro:before-swap', removeKeyHandler);
 
   document.addEventListener('click', (e) => {
     const el = e.target as HTMLElement;
@@ -305,10 +316,7 @@ const dialogId = `diagram-dialog-${name}`;
     'close',
     (e) => {
       const target = e.target as HTMLElement;
-      if (target.classList?.contains('diagram-dialog') && activeKeyHandler) {
-        document.removeEventListener('keydown', activeKeyHandler);
-        activeKeyHandler = null;
-      }
+      if (target.classList?.contains('diagram-dialog')) removeKeyHandler();
     },
     true,
   );

@@ -16,7 +16,8 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const CSS_PATH = fileURLToPath(new URL('../apps/web/src/styles/global.css', import.meta.url));
+// An explicit path argument lets the tests run the gate against a fixture.
+const CSS_PATH = process.argv[2] ?? fileURLToPath(new URL('../apps/web/src/styles/global.css', import.meta.url));
 const THRESHOLD = 4.5; // WCAG 2.1 AA, normal-size text
 
 /** Return the `{ … }` body for the first rule whose selector matches `selectorRe`. */
@@ -63,19 +64,47 @@ function contrastRatio(a, b) {
 
 const css = readFileSync(CSS_PATH, 'utf8');
 
-// Light palette lives on the bare `:root {` rule; dark on `:root[data-theme='dark']`.
+/** Every custom property declared in a rule body, comments ignored. */
+function customProps(body) {
+  const decls = body.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g);
+  return new Map([...decls].map((m) => [m[1], m[2].trim()]));
+}
+
+// Light palette lives on the bare `:root {` rule; dark on `:root[data-theme='dark']`,
+// duplicated for system preference inside `@media (prefers-color-scheme: dark)`.
 const lightBody = ruleBody(css, /:root\s*\{/);
 const darkBody = ruleBody(css, /:root\[data-theme=['"]dark['"]\]\s*\{/);
+
+const systemDarkBody =
+  css.match(
+    /@media\s*\(\s*prefers-color-scheme\s*:\s*dark\s*\)\s*\{\s*:root:not\(\[data-theme=['"]light['"]\]\)\s*\{([^}]*)\}/,
+  )?.[1] ?? null;
 
 const themes = [
   { theme: 'light', body: lightBody },
   { theme: 'dark', body: darkBody },
+  { theme: 'system dark', body: systemDarkBody },
 ];
 // Foreground text tokens that must stay legible, and the backgrounds they render on.
 const TEXT_TOKENS = ['coral', 'muted', 'faint'];
 const BG_TOKENS = ['paper', 'surface'];
 
 let failed = false;
+
+if (!systemDarkBody) {
+  console.error(`✗ contrast: could not find the prefers-color-scheme: dark palette in ${CSS_PATH}`);
+  failed = true;
+} else if (darkBody) {
+  const explicit = customProps(darkBody);
+  const system = customProps(systemDarkBody);
+  for (const name of new Set([...explicit.keys(), ...system.keys()])) {
+    if (explicit.get(name) === system.get(name)) continue;
+    console.error(
+      `✗ contrast: dark palettes differ on ${name}: [data-theme='dark'] ${explicit.get(name)}, system ${system.get(name)}`,
+    );
+    failed = true;
+  }
+}
 for (const { theme, body } of themes) {
   for (const fg of TEXT_TOKENS) {
     const fgVal = readToken(body, fg);
@@ -99,7 +128,9 @@ for (const { theme, body } of themes) {
 }
 
 if (failed) {
-  console.error('\nContrast gate failed — coral/muted/faint must clear WCAG AA on paper and surface in both themes.');
+  console.error(
+    '\nContrast gate failed — coral/muted/faint must clear WCAG AA on paper and surface, and both dark palettes must match.',
+  );
   process.exit(1);
 }
 console.log('Contrast gate passed.');
