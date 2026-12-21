@@ -1,4 +1,4 @@
-// Remap `:::` container directives (parsed by remark-directive) to the notebook's
+// Remap `:::` container directives (parsed by remark-container-directive) to the notebook's
 // single callout treatment — <aside class="callout"> with a <div class="co-label">
 // heading, styled mono + coral in global.css (no multicolor, no per-type variants).
 //
