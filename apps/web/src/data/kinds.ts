@@ -1,5 +1,5 @@
 // Display labels for the article `kind` enum (content.config.ts / ARTICLE_KINDS).
-// Shared by the KindTag chip and the stream-row `.wk` label so the wording stays
+// Used by the stream-row `.wk` label and the article header so the wording stays
 // in one place.
 export const KIND_LABELS: Record<string, string> = {
   essay: 'essay',
