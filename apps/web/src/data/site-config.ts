@@ -18,7 +18,6 @@ type SiteConfig = {
   footerNavLinks: Link[];
   socialLinks: SocialLink[];
   postsPerPage: number;
-  projectsPerPage: number;
 };
 
 const siteConfig: SiteConfig = {
@@ -47,7 +46,6 @@ const siteConfig: SiteConfig = {
     { platform: 'x', href: 'https://x.com/jasonm4130' },
   ],
   postsPerPage: 8,
-  projectsPerPage: 8,
 };
 
 export default siteConfig;

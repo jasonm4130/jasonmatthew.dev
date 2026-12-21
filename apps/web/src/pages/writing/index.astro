@@ -5,6 +5,7 @@ import RailNote from '@components/notebook/RailNote.astro';
 import StreamRow from '@components/notebook/StreamRow.astro';
 import Meta from '@components/notebook/Meta.astro';
 import { getContentGraph, type ResolvedEntry } from '@utils/content-graph-astro';
+import { shortDate } from '@utils/dates';
 
 const graph = await getContentGraph();
 const posts = graph.articles; // published, newest first
@@ -24,7 +25,6 @@ const oldestYear = years.length ? years[years.length - 1] : new Date().getFullYe
 const newestYear = years.length ? years[0] : oldestYear;
 const yearRange = oldestYear === newestYear ? `${oldestYear}` : `${oldestYear}–${newestYear}`;
 
-const shortDate = (d: Date) => d.toLocaleDateString('en-AU', { day: '2-digit', month: 'short' });
 const railAnnotation = (year: number) =>
   year === newestYear ? 'Most of it, so far.' : year === oldestYear ? 'Where it starts.' : '';
 ---

@@ -5,22 +5,9 @@ import RailNote from '@components/notebook/RailNote.astro';
 import SectionBand from '@components/notebook/SectionBand.astro';
 import CrossTag from '@components/notebook/CrossTag.astro';
 import { getContentGraph, THREADS, type ResolvedEntry } from '@utils/content-graph-astro';
+import { dateRange, shortDate } from '@utils/dates';
 
 const graph = await getContentGraph();
-
-const shortDate = (d: Date) => d.toLocaleDateString('en-AU', { day: '2-digit', month: 'short' });
-
-function dateRange(entries: ResolvedEntry[]): string {
-  if (!entries.length) return '';
-  const times = entries.map((e) => e.publishDate.getTime());
-  const min = new Date(Math.min(...times));
-  const max = new Date(Math.max(...times));
-  const mo = (d: Date) => d.toLocaleDateString('en-AU', { month: 'short' });
-  if (min.getFullYear() !== max.getFullYear()) return `${min.getFullYear()}–${max.getFullYear()}`;
-  return min.getMonth() === max.getMonth()
-    ? `${mo(max)} ${max.getFullYear()}`
-    : `${mo(min)}–${mo(max)} ${max.getFullYear()}`;
-}
 
 const stats = (slug: string) => {
   const members = graph.threadMembers(slug);

@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '@layouts/BaseLayout.astro';
+import WorkRow from '@components/notebook/WorkRow.astro';
 import PageHead from '@components/notebook/PageHead.astro';
 import RailNote from '@components/notebook/RailNote.astro';
 import Meta from '@components/notebook/Meta.astro';
@@ -36,15 +37,7 @@ const liveCount = projects.filter((p) => p.liveUrl).length;
         <RailNote num="/01" label="Projects" annotation="The shipped record." />
       </div>
       <div class="nb-body">
-        {
-          projects.map((project) => (
-            <a href={project.href} class="proj-row">
-              <span class:list={['p-name', { live: !!project.liveUrl }]}>{project.title}</span>
-              <span class="p-desc">{project.summary}</span>
-              <span class="p-stack">{project.technologies.slice(0, 3).join(' · ')}</span>
-            </a>
-          ))
-        }
+        {projects.map((project) => <WorkRow project={project} variant="index" />)}
       </div>
     </div>
   </div>
@@ -53,80 +46,5 @@ const liveCount = projects.filter((p) => p.liveUrl).length;
 <style>
   .work-meta {
     margin-top: 20px;
-  }
-
-  .proj-row {
-    display: grid;
-    grid-template-columns: 190px 1fr auto;
-    gap: 20px;
-    align-items: baseline;
-    padding: 15px 0;
-    border-top: 1px solid var(--hair);
-    text-decoration: none;
-    color: inherit;
-    transition: padding-left 0.18s ease;
-  }
-
-  .proj-row:first-child {
-    border-top: 0;
-  }
-
-  .proj-row:hover {
-    padding-left: 8px;
-  }
-
-  .p-name {
-    font-family: var(--font-sans);
-    font-weight: 700;
-    font-size: 1.03rem;
-    letter-spacing: -0.012em;
-    line-height: 1.35;
-    color: var(--ink);
-    transition: color 0.18s ease;
-  }
-
-  .proj-row:hover .p-name {
-    color: var(--coral);
-  }
-
-  .p-name.live::before {
-    content: '●';
-    color: var(--coral);
-    font-size: 0.52em;
-    position: relative;
-    top: -0.28em;
-    margin-right: 7px;
-  }
-
-  .p-desc {
-    font-family: var(--font-serif);
-    font-size: 0.93rem;
-    color: var(--muted);
-    line-height: 1.5;
-  }
-
-  .p-stack {
-    font-family: var(--font-mono);
-    font-size: 0.67rem;
-    color: var(--faint);
-    white-space: nowrap;
-  }
-
-  @media (max-width: 720px) {
-    .proj-row {
-      grid-template-columns: 1fr;
-      gap: 4px;
-    }
-
-    .p-stack {
-      display: none;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .proj-row,
-    .p-name {
-      transition: none;
-    }
   }
 </style>
