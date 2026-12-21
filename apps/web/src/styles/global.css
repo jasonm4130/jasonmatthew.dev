@@ -27,7 +27,7 @@
      article code frames (Expressive Code) + inline `code`; Neon stays UI mono */
   --font-mono-code: var(--font-mono-krypton);
 
-  /* motion — one scale, theme-independent. Enters/reveals use --ease-out; in-place
+  /* motion — one scale, theme-independent. Enters use --ease-out; in-place
      state changes use --ease-standard. Capped at 300ms (the Kowalski/Apple/Material
      "alive but not slow" band) so nothing lags the reading. */
   --dur-1: 120ms;
@@ -502,7 +502,7 @@
 /* Crafted underline: a persistent faint coral rule keeps links discoverable at rest
    (they share the body ink colour), while a full-strength coral underline draws in
    from the left on hover. Two stacked background gradients, animated via background-size
-   (matches .nav-link-underline and follows line-wraps) — no reflow, no layout cost. */
+   (which follows line-wraps) — no reflow, no layout cost. */
 .art-prose :where(a) {
   color: var(--ink);
   text-decoration: none;
@@ -892,34 +892,6 @@
   color: var(--paper);
 }
 
-/* ─── Animation Keyframes ──────────────────────────────────── */
-
-@keyframes fadeUp {
-  from {
-    opacity: 0.01;
-    translate: 0 20px;
-  }
-  to {
-    opacity: 1;
-    translate: 0 0;
-  }
-}
-
-/* ─── Scroll Reveal Utility ────────────────────────────────── */
-
-.reveal {
-  opacity: 0;
-  translate: 0 20px;
-  transition:
-    opacity 0.5s cubic-bezier(0.33, 1, 0.68, 1),
-    translate 0.5s cubic-bezier(0.33, 1, 0.68, 1);
-}
-
-.reveal.in-view {
-  opacity: 1;
-  translate: 0 0;
-}
-
 /* ─── Theme Toggle (sun ↔ moon) ────────────────────────────── */
 
 /* Sun in light, moon in dark — mirrors the token tri-state (explicit
@@ -991,20 +963,6 @@
   }
 }
 
-/* ─── Hero Entrance ────────────────────────────────────────── */
-
-.hero-title {
-  animation: fadeUp 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-.hero-accent {
-  animation: fadeUp 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.12s both;
-}
-
-.hero-subtitle {
-  animation: fadeUp 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.28s both;
-}
-
 /* ─── View Transitions ─────────────────────────────────────── */
 
 @keyframes slideOutDown {
@@ -1058,22 +1016,6 @@
 
 :root.theme-vt::view-transition-new(root) {
   animation: themeFadeIn var(--dur-3) var(--ease-standard) both;
-}
-
-/* ─── Nav Link Animated Underline ──────────────────────────── */
-
-.nav-link-underline {
-  background-image: linear-gradient(currentColor, currentColor);
-  background-position: 0% 100%;
-  background-repeat: no-repeat;
-  background-size: 0% 2px;
-  transition:
-    background-size 0.3s ease-out,
-    color 0.2s ease;
-}
-
-.nav-link-underline:hover {
-  background-size: 100% 2px;
 }
 
 /* ─── Mobile Menu Transitions ────────────────────────────── */
@@ -1188,32 +1130,11 @@
     scroll-behavior: auto;
   }
 
-  .hero-title,
-  .hero-accent,
-  .hero-subtitle {
-    animation: none;
-  }
-
-  .reveal {
-    opacity: 1;
-    translate: 0 0;
-    transition: none;
-  }
-
   /* Toggle icon: hold whichever state (sun/moon) is active, no morph. */
   .icon .rays,
   .icon .core,
   .icon .moon-cut {
     transition: none;
-  }
-
-  .nav-link-underline {
-    transition: color 0.2s ease;
-    background-size: 0% 2px;
-  }
-
-  .nav-link-underline:hover {
-    background-size: 100% 2px;
   }
 
   ::view-transition-old(root),

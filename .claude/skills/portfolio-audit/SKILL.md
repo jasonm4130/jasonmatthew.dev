@@ -8,7 +8,7 @@ allowed-tools: Read, Grep, Glob, Bash, Task
 
 Launch four parallel read-only research subagents, then synthesize a gap report. Make no changes.
 
-1. **Site inventory** — every article/project/page in packages/content/ with dates and draft flags; newest publish dates per collection; staleness scan of hero (apps/web/src/components/Hero.astro), about, contact, site-config.ts (role claims, project lists, hardcoded years, social links).
+1. **Site inventory** — every article/project/page in packages/content/ with dates and draft flags; newest publish dates per collection; staleness scan of the homepage hero (apps/web/src/pages/index.astro), about, contact, site-config.ts (role claims, project lists, hardcoded years, social links).
 2. **Local repo sweep** — ~/Work/Git/ repos with commits since the last audit: what shipped, what's portfolio-worthy (case study) or blog-worthy (technique/story), notable unmerged branches.
 3. **GitHub check** — gh CLI: recently pushed repos vs pinned repos; profile README freshness (jasonm4130/jasonm4130); repos missing descriptions.
 4. **Vault check** — content calendar / Scheduled Posts state (planned vs published vs overdue); daily-note [repo-name] outcome lines since last audit; new drafts or idea seeds.

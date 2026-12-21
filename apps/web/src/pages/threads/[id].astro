@@ -6,6 +6,7 @@ import RailNote from '@components/notebook/RailNote.astro';
 import ThreadPieceRow from '@components/notebook/ThreadPieceRow.astro';
 import ProjectRow from '@components/notebook/ProjectRow.astro';
 import { getContentGraph, THREADS } from '@utils/content-graph-astro';
+import { dateRange, shortDate } from '@utils/dates';
 
 export const getStaticPaths = (() => {
   return THREADS.map((thread) => ({ params: { id: thread.slug }, props: { thread } }));
@@ -18,20 +19,6 @@ const graph = await getContentGraph();
 const members = graph.threadMembers(thread.slug); // published, newest first, mixed
 const pieces = members.filter((m) => m.collection === 'blog');
 const shipped = graph.projects.filter((p) => p.threads.includes(thread.slug)); // sortOrder order
-
-const shortDate = (d: Date) => d.toLocaleDateString('en-AU', { day: '2-digit', month: 'short' });
-
-function dateRange(entries: { publishDate: Date }[]): string {
-  if (!entries.length) return '';
-  const times = entries.map((e) => e.publishDate.getTime());
-  const min = new Date(Math.min(...times));
-  const max = new Date(Math.max(...times));
-  const mo = (d: Date) => d.toLocaleDateString('en-AU', { month: 'short' });
-  if (min.getFullYear() !== max.getFullYear()) return `${min.getFullYear()}–${max.getFullYear()}`;
-  return min.getMonth() === max.getMonth()
-    ? `${mo(max)} ${max.getFullYear()}`
-    : `${mo(min)}–${mo(max)} ${max.getFullYear()}`;
-}
 
 const memberThreadSlugs = new Set(members.flatMap((m) => m.threads));
 const adjacent = THREADS.filter((t) => t.slug !== thread.slug && memberThreadSlugs.has(t.slug));

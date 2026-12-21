@@ -45,26 +45,5 @@ const { title, description, image, pageType, width = 'prose' } = Astro.props;
       }
       <Footer />
     </div>
-    <script>
-      function setupScrollReveal() {
-        const targets = document.querySelectorAll('.reveal:not(.in-view)');
-        if (!targets.length) return;
-
-        const observer = new IntersectionObserver(
-          (entries) => {
-            entries.forEach((entry) => {
-              if (entry.isIntersecting) {
-                entry.target.classList.add('in-view');
-                observer.unobserve(entry.target);
-              }
-            });
-          },
-          { threshold: 0, rootMargin: '0px 0px 50px 0px' },
-        );
-
-        targets.forEach((el) => observer.observe(el));
-      }
-      document.addEventListener('astro:page-load', setupScrollReveal);
-    </script>
   </body>
 </html>

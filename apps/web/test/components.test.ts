@@ -1,8 +1,6 @@
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import { beforeAll, describe, it, expect, vi } from 'vitest';
-import KindTag from '@components/notebook/KindTag.astro';
 import CrossTag from '@components/notebook/CrossTag.astro';
-import ThreadCard from '@components/notebook/ThreadCard.astro';
 import StreamRow from '@components/notebook/StreamRow.astro';
 import ThreadPieceRow from '@components/notebook/ThreadPieceRow.astro';
 import ProjectRow from '@components/notebook/ProjectRow.astro';
@@ -13,20 +11,6 @@ import Breadcrumb from '@components/notebook/Breadcrumb.astro';
 let container: AstroContainer;
 beforeAll(async () => {
   container = await AstroContainer.create();
-});
-
-describe('KindTag', () => {
-  it('maps a kind slug to its display label', async () => {
-    const html = await container.renderToString(KindTag, { props: { kind: 'buildlog' } });
-    expect(html).toContain('build-log');
-    expect(html).toContain('class="k');
-  });
-
-  it('merges a consumer-supplied class (class-merge-safe)', async () => {
-    const html = await container.renderToString(KindTag, { props: { kind: 'essay', class: 'extra-cls' } });
-    expect(html).toContain('extra-cls');
-    expect(html).toContain('essay');
-  });
 });
 
 describe('CrossTag', () => {
@@ -42,25 +26,6 @@ describe('CrossTag', () => {
       slots: { default: 'also applied AI' },
     });
     expect(html).toContain('class="xbadge');
-  });
-});
-
-describe('ThreadCard', () => {
-  it('renders num, title, description, meta and the href', async () => {
-    const html = await container.renderToString(ThreadCard, {
-      props: {
-        href: '/threads/applied-ai',
-        num: '/01',
-        title: 'Applied AI & ML',
-        description: 'Shipping model-backed features.',
-        meta: '9 pieces · 3 shipped',
-      },
-    });
-    expect(html).toContain('href="/threads/applied-ai"');
-    expect(html).toContain('/01');
-    expect(html).toContain('Applied AI &amp; ML');
-    expect(html).toContain('Shipping model-backed features.');
-    expect(html).toContain('9 pieces');
   });
 });
 

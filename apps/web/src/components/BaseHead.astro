@@ -57,17 +57,6 @@ const resolvedImage = resolveOgImage(Astro.url.pathname, image);
 <title>{resolvedTitle}</title>
 <meta name="description" content={description} />
 
-<!-- No-JS fallback: scroll-reveal elements are opacity:0 until the IntersectionObserver
-     runs, so without JS the homepage sections and preview cards would be blank. -->
-<noscript>
-  <style>
-    .reveal {
-      opacity: 1;
-      translate: none;
-    }
-  </style>
-</noscript>
-
 <!-- Open Graph -->
 <meta property="og:type" content={pageType} />
 <meta property="og:url" content={canonicalURL} />
