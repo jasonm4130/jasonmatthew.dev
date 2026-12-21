@@ -5,7 +5,7 @@ import { getAllTags, isPublished } from '@utils/data-utils';
 
 const posts = await getCollection('blog', isPublished);
 const tags = getAllTags(posts);
-const sortedTags = [...tags.entries()].sort((a, b) => b[1] - a[1]);
+const sortedTags = [...tags.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 ---
 
 <BaseLayout title="Tags">
