@@ -3,6 +3,8 @@ import { ClientRouter } from 'astro:transitions';
 import BaseHead from '@components/BaseHead.astro';
 import Nav from '@components/Nav.astro';
 import Footer from '@components/Footer.astro';
+import PreviewMark from '@components/PreviewMark.astro';
+import { isPreviewBuild } from '@utils/article-publish.mjs';
 
 interface Props {
   title?: string;
@@ -44,6 +46,7 @@ const { title, description, image, pageType, width = 'prose' } = Astro.props;
         )
       }
       <Footer />
+      {isPreviewBuild() && <PreviewMark />}
     </div>
   </body>
 </html>
