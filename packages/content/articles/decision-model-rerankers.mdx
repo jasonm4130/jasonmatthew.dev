@@ -1,0 +1,207 @@
+---
+title: 'Decision Models as Single-Call RAG Rerankers: 608 Queries, a Free Gate, and Three Traps'
+excerpt: 'A single batched call to a typed decision model matched the best dedicated reranker across four corpora (+6.2 to +7.4 points of macro nDCG@10 over hybrid RRF, +8.2 to +9.3 over bge-reranker-base) and returned an inline answerability gate for $0.018-$0.109 per thousand queries. Getting it right meant catching three implementation traps first.'
+publishDate: 2026-12-22
+tags:
+  - rag
+  - reranking
+  - evals
+  - cloudflare
+  - ai-engineering
+draft: false
+kind: buildlog
+threads:
+  - applied-ai
+related:
+  - label: "The Goblin's Game Parlour"
+    href: /projects/goblins-game-parlour
+---
+
+Since Anthropic's September 2024 Contextual Retrieval write-up reported up to a 67% reduction in top-20 retrieval failures by stacking contextual embeddings, contextual BM25, and a reranker, hybrid search plus a Stage-2 cross-encoder has been the default production RAG recipe. Managed platforms make it easy to leave that stack on autopilot. Cloudflare Workers AI, for example, still ships September 2023's `@cf/baai/bge-reranker-base` as its built-in reranker.
+
+Late-2026 typed decision models (`typesafe/jev`, `cloudflare/clef`, `celeris/celeris-1.1-decision`, `liquid/d1.3`) arrived marketed for classification, moderation, and routing rather than search reranking. Instead of generating free text, they accept a structured `state` and a map of typed questions (`score`, `choice`, `noul`), then return calibrated probability distributions in one forward pass, usually at $0 output-token cost.
+
+I first tried one as a Stage-2 reranker inside [The Goblin's Game Parlour](/projects/goblins-game-parlour), my board-game rules app on Cloudflare Workers. Swapping `@cf/baai/bge-reranker-base` for a single batched call to `@cf/cloudflare/clef-2` lifted MRR@5 by +10.59 percentage points on conversational player queries (p=0.0251), at $1.41 per thousand queries: more than the DeepSeek v4.1 Flash generator (~$0.80 per thousand turns). That prompted the broader question: does batched decision-model reranking hold up across standard public benchmarks, and can cheaper decision models match dedicated rerankers without costing more than generation?
+
+## The technique: single-call listwise reranking and inline gating
+
+In a standard two-stage RAG pipeline, Stage 1 fuses dense vector search and lexical BM25 via Reciprocal Rank Fusion (RRF) into a top-20 candidate pool, and Stage 2 picks the top 5 passages for the generator.
+
+A batched decision model replaces Stage 2 with a single request. You put the query and all 20 candidate passages (each capped to 900 characters) into `state`, then attach 21 typed questions: 20 four-level rubric `score` questions (`p0` through `p19`, levels `0` to `3`) and one `answerable` `choice` question (`answerable`, `partial`, `unanswerable`).
+
+```json
+{
+  "model": "celeris/celeris-1.1-decision",
+  "state": {
+    "question": "How many cards are dealt at the start of a 5-player game?",
+    "passages": [
+      { "id": 0, "text": "..." },
+      { "id": 19, "text": "..." }
+    ]
+  },
+  "questions": {
+    "p0": {
+      "type": "score",
+      "prompt": "How well does passage 0 answer the query?",
+      "instructions": "How well does passage 0 answer the query?",
+      "criteria": [
+        "Completely irrelevant to the query",
+        "Mentions related topic without answering",
+        "Contains partial evidence toward answering",
+        "Directly and completely answers the query"
+      ]
+    },
+    "answerable": {
+      "type": "choice",
+      "prompt": "Using ONLY the provided passages, can the query be answered?",
+      "instructions": "Using ONLY the provided passages, can the query be answered?",
+      "criteria": {
+        "answerable": "Directly answered by one or more passages",
+        "partial": "Only part of the query is covered",
+        "unanswerable": "Not addressed by any passage"
+      }
+    }
+  }
+}
+```
+
+The model processes the 20 passages in one shared prefill pass and scores each question directly from logits over its fixed rubric options. For each passage `p_k`, you take the expected value `sum(p_i * i)` across levels `0..3` (breaking ties by original Stage-1 rank) and sort descending. Because no free text is generated, providers bill input tokens only (zero output-token charge on Cloudflare, Celeris, Liquid, and OpenAI; tiny fixed output tokens on TypeSafe, Perplexity, and Microsoft).
+
+Structurally, this sits between the two established Stage-2 options:
+
+- **Pairwise cross-encoders** (`bge-reranker-base`, `mongodb/rerank-3`, `cohere/rerank-5`) score each `(query, passage)` pair independently. They are guaranteed order-invariant, but they cannot compare passages against each other and cannot emit a separate pool-level `P(unanswerable)` probability.
+- **Autoregressive LLM rerankers** see all 20 passages at once, but pay output tokens and decode latency to emit ranked IDs, and verbalised confidence scores are poorly calibrated.
+
+A batched decision model gets listwise visibility over the full candidate window, scalar expected-value rank scores, and an inline calibrated answerability probability in a single 350-700ms HTTP call. Notice both `prompt` and `instructions` appear on every question above; why both fields are needed is Trap 2 below.
+
+## What we found across four corpora (608 queries, 16 arms)
+
+To test the technique beyond one private dataset, I benchmarked 16 Stage-2 arms across four corpora (574 answerable queries plus Games Goblin's 34 cleaned unanswerable probes = 608 queries, zero errors across the matrix, ~$3.29 total API spend across all probes and runs).
+
+Every model scored identical Stage-1 top-20 hybrid candidate pools (`RRF k = 15`, 900-character passage cap). The three public corpora used BM25 plus local `Qwen/Qwen3-Embedding-0.6B` (`seed = 42`, overfetch 60/60, `prose-only`); Games Goblin reused its live D1 FTS5 (`LIMIT 20`) + Vectorize `bge-m3` (`DENSE_OVERFETCH_N = 60`) pools (`hype-first`, matching production):
+
+- **SciFact** (BEIR, 150 queries, 5,183 docs): Stage-1 Hit@20 `90.7%`, Mean Recall@20 `90.2%`, RRF Hit@1 `63.3%`.
+- **FiQA-2018** (BEIR, 150 queries, 57,638 docs): Stage-1 Hit@20 `78.7%`, Mean Recall@20 `58.8%`, RRF Hit@1 `38.0%`.
+- **BRIGHT** (150 queries: 103 `biology` over 57,359 docs + 47 `economics` over 50,220 docs, official `excluded_ids` filtered): Stage-1 Hit@20 `45.3%` (`45.6%` bio / `44.7%` econ), Mean Recall@20 `24.5%` (`23.3%` bio / `27.2%` econ).
+- **Games Goblin** (124 answerable + 34 unanswerable): Stage-1 Hit@20 `100.0%`, Mean Recall@20 `99.2%`.
+
+I keep **macro-average** (four corpora equally weighted) and **pooled paired tests** (`n = 574` answerable queries, 10,000 bootstrap resamples, two-sided permutation) strictly separated below.
+
+### Macro-average leaderboard (4 corpora equally weighted)
+
+| Model                                    | Kind     | Macro nDCG@10 | Δ vs RRF | Macro MRR@5 | Macro Hit@5 |   GG AUROC | Avg p50 ms | Avg $/1k Q |
+| ---------------------------------------- | -------- | ------------: | -------: | ----------: | ----------: | ---------: | ---------: | ---------: |
+| `typesafe/jev-1.16 (batched)`            | decision |    **60.72%** |  +7.36pp |  **63.80%** |      74.26% |     0.9545 |        434 |     $0.109 |
+| `mongodb/rerank-3`                       | rerank   |    **60.17%** |  +6.81pp |      63.02% |      74.43% |          - |        771 |     $0.194 |
+| `perplexity/pplx-decider-v1.3:free`      | decision |    **60.11%** |  +6.75pp |      63.01% |      73.60% |     0.9575 |        669 |     $0.000 |
+| `celeris/celeris-1.1-decision`           | decision |    **59.59%** |  +6.23pp |      61.81% |  **74.60%** |     0.9727 |        520 | **$0.018** |
+| `liquid/d1.3`                            | decision |    **59.36%** |  +6.00pp |      61.67% |      73.56% |     0.9575 |        707 |     $0.094 |
+| `cohere/rerank-5-pro`                    | rerank   |        59.05% |  +5.69pp |      61.45% |      72.19% |          - |        764 |     $0.185 |
+| `openai/gpt-6-luna-decisions`            | decision |        58.83% |  +5.48pp |      61.46% |      73.56% |     0.9510 |    **341** |     $0.593 |
+| `qwen/qwen3-reranker-8b`                 | rerank   |        58.68% |  +5.33pp |      60.86% |      71.69% |          - |        885 |     $1.072 |
+| `@cf/cloudflare/clef-2 (CF)`             | decision |        58.59% |  +5.23pp |      59.97% |      72.80% |     0.9848 |        566 |     $1.400 |
+| `typesafe/jev-1.16 (pointwise 20x)`      | decision |        58.43% |  +5.07pp |      60.27% |      73.69% |          - |        417 |     $0.226 |
+| `cohere/rerank-5-fast`                   | rerank   |        58.39% |  +5.03pp |      61.10% |      72.23% |          - |        728 |     $0.079 |
+| `microsoft-decision-1.1 (pointwise 20x)` | decision |        58.01% |  +4.65pp |      59.67% |      72.92% |          - |        512 |     $0.222 |
+| `cloudflare/clef-flash (OR)`             | decision |        54.52% |  +1.16pp |      55.29% |      69.76% | **0.9898** |        732 |     $0.221 |
+| `none (RRF k=15)`                        | baseline |        53.36% |   0.00pp |      53.95% |      67.59% |          - |          0 |     $0.000 |
+| `@cf/baai/bge-reranker-base`             | rerank   |        51.43% |  -1.93pp |      51.74% |      66.06% |          - |        455 |     $0.046 |
+| `microsoft-decision-1.1 (batched)`       | decision |        48.05% |  -5.31pp |      46.10% |      68.82% |     0.9661 |        600 |     $0.190 |
+
+### Per-corpus nDCG@10 and pooled significance (`n = 574`)
+
+| Model                               | SciFact (150) | FiQA (150) | BRIGHT (150) | Games Goblin (124) | Pooled Δ vs RRF (n=574) | Pooled Δ vs `mongodb/rerank-3` |
+| ----------------------------------- | ------------: | ---------: | -----------: | -----------------: | ----------------------: | -----------------------------: |
+| `typesafe/jev-1.16 (batched)`       |     **79.8%** |      51.9% |        21.0% |          **90.1%** |      +7.37pp (p=0.0001) |        +0.55pp (p=0.359, tied) |
+| `mongodb/rerank-3`                  |         78.6% |  **54.3%** |        18.3% |              89.4% |      +6.82pp (p=0.0001) |                              - |
+| `perplexity/pplx-decider-v1.3:free` |         79.6% |      52.7% |    **21.4%** |              86.7% |      +6.88pp (p=0.0001) |        +0.06pp (p=0.922, tied) |
+| `celeris/celeris-1.1-decision`      |         78.3% |      51.1% |        20.7% |              88.4% |      +6.26pp (p=0.0001) |        -0.56pp (p=0.328, tied) |
+| `liquid/d1.3`                       |         79.1% |      51.1% |        19.9% |              87.3% |      +6.06pp (p=0.0001) |        -0.75pp (p=0.234, tied) |
+| `cohere/rerank-5-pro`               |         78.7% |      48.1% |        20.4% |              89.0% |      +5.67pp (p=0.0001) |              -1.15pp (p=0.033) |
+| `qwen/qwen3-reranker-8b`            |         79.1% |      49.9% |        18.2% |              87.5% |      +5.36pp (p=0.0001) |              -1.46pp (p=0.008) |
+| `@cf/cloudflare/clef-2 (CF)`        |         78.8% |      48.3% |        19.5% |              87.8% |      +5.24pp (p=0.0001) |              -1.58pp (p=0.012) |
+| `cohere/rerank-5-fast`              |         76.6% |      48.6% |        19.8% |              88.5% |      +5.00pp (p=0.0001) |              -1.82pp (p=0.002) |
+| `cloudflare/clef-flash (OR)`        |         70.9% |      44.4% |        18.1% |              84.7% |   +1.13pp (p=0.310, ns) |             -5.69pp (p=0.0001) |
+| `none (RRF k=15)`                   |         75.1% |      40.8% |        14.7% |              82.8% |                       - |             -6.82pp (p=0.0001) |
+| `@cf/baai/bge-reranker-base`        |         71.3% |      39.3% |        11.5% |              83.7% |   **-2.06pp (p=0.026)** |             -8.88pp (p=0.0001) |
+
+Four results stand out across the corpora.
+
+**`bge-reranker-base` degraded hybrid RRF.** Across the 574 pooled queries, it lost **-2.06pp nDCG@10** to plain RRF (95% CI [-3.90, -0.20], p=0.0258). It went backwards on SciFact (75.1% to 71.3%), FiQA (40.8% to 39.3%), and BRIGHT (14.7% to 11.5%). The only reason it stayed slightly positive on Games Goblin (82.8% to 83.7%) was synthetic HyPE questions propping it up. Putting a 2023 small cross-encoder on top of a modern dense retriever plus BM25 pays latency to make rankings worse.
+
+**Four batched decision models statistically tied the #1 dedicated reranker at a fraction of the price.** `mongodb/rerank-3` led dedicated rerankers (60.17% macro nDCG@10, $0.194/1k Q, p50 771ms). Four batched decision models were indistinguishable from it in pooled paired tests (`n = 574`): `typesafe/jev-1.16` (+0.55pp, p=0.359, $0.109/1k), `perplexity/pplx-decider-v1.3:free` (+0.06pp, p=0.922, $0.00), `celeris/celeris-1.1-decision` (-0.56pp, p=0.328, **$0.018/1k**), and `liquid/d1.3` (-0.75pp, p=0.234, $0.094/1k).
+
+`celeris/celeris-1.1-decision` is the standout on cost efficiency: ~76x cheaper than `clef-2` ($0.018 vs $1.400 per 1,000 queries) and ~10.5x cheaper than `mongodb/rerank-3`, at 520ms p50, while staying in the top ranking tier and matching `clef-2` on Games Goblin hard gating (3.2% FR / 82.4% TC). Notice too that batched `jev-1.16` (60.72%, $0.109/1k) beat its own 20x pointwise run (58.43%, $0.226/1k): when Stage-1 RRF order is decent, a listwise-capable decision model that sees all 20 passages at once is both cheaper and stronger than scoring them one by one.
+
+**Generative reranker template bloat inflates the real bill.** `qwen/qwen3-reranker-8b` trailed the top tier (58.68% macro nDCG@10, -1.46pp pooled vs `mongodb/rerank-3`, p=0.0079), ran slowest (p50 885ms), and cost $1.072 per thousand queries (5.5x `mongodb/rerank-3`). Its $0.20/M list price is only half the story: per-passage prompt templating pushed billed tokens to 5,360/query across the benchmark versus 3,888 for `mongodb/rerank-3` (~1.4x overall, and nearly 2x on shorter passages in smoke testing: 3,022 vs 1,522 tokens).
+
+**Ranking strength and gating calibration don't live in the same model.** Cloudflare's `clef-flash` ($0.221/1k via OpenRouter at $0.038/M, vs $0.09/M on Workers AI) was weak at ranking: 54.52% macro nDCG@10 (+1.13pp pooled vs RRF, p=0.310, indistinguishable from no reranker). Yet it **won answerability calibration** on Games Goblin with **0.9898 AUROC**, hitting **0.0% false refusals (0/124) and 67.6% true catches (23/34)** at `P(unanswerable) >= 0.80`.
+
+## Three traps when implementing this
+
+None of the three issues below showed up in API docs or launch posts. All three are generalisable traps you will hit if you wire a decision model into Stage 2.
+
+### Trap 1: hard `argmax` gating inside a 20-candidate call backfires
+
+Getting an `answerable` label in the same request tempts you to short-circuit generation whenever `answerable === "unanswerable"`. Across all four corpora, raw hard-gated false refusal rates on answerable queries ran **11.5% to 32.1% macro average** (up to 55.3% on SciFact for `liquid/d1.3`). Even on Games Goblin's clean 124 answerable / 34 unanswerable split, hard `argmax` gating rejected 4/124 (3.2%) answerable queries on `clef-2`, 8/124 (6.5%) on `jev-1.16`, and 7/124 (5.6%) on `clef-flash`.
+
+The fix is calibrating a soft `P(unanswerable)` threshold on your own corpus instead of trusting the hard choice label. On Games Goblin's 124 answerable and 34 unanswerable probes, thresholding `P(unanswerable)` eliminated false refusals while still short-circuiting a large share of unanswerable queries before generation:
+
+- `cloudflare/clef-flash` (`P >= 0.80`): **0.0% FR** (0/124), **67.6% TC** (23/34), AUROC `0.9898`.
+- `openai/gpt-6-luna-decisions` (`P >= 0.80`): **0.0% FR**, **64.7% TC** (22/34), AUROC `0.9510`.
+- `celeris/celeris-1.1-decision` (`P >= 0.90`): **0.0% FR**, **58.8% TC** (20/34), AUROC `0.9727`.
+- `typesafe/jev-1.16` (`P >= 0.90`): **0.0% FR**, **58.8% TC** (20/34), AUROC `0.9545`.
+- `@cf/cloudflare/clef-2` (`P >= 0.90`): **0.0% FR**, **44.1% TC** (15/34), AUROC `0.9848`.
+
+Treat a decision model's choice output as a probability score to calibrate, not a boolean switch.
+
+### Trap 2: gateway schema mismatches cause silent HTTP 200 collapse
+
+Before running the full benchmark, I ran a $0.002 synthetic separation smoke test: 20 passages where `p7` directly answered the query and the other 19 were generic filler, scored in one 21-question call.
+
+OpenRouter's `/api/v1/decisions` Zod validator rejects question arrays (it requires a keyed dictionary) and expects a `prompt` field on every question. When I sent `prompt` alone, Cloudflare's `clef` and `clef-flash` separated `p7` cleanly (`2.948` vs `0.209` on `clef`). Every other model in that initial smoke batch broke (only `celeris/celeris-1.1-decision` later separated passages with `prompt` alone), and most broke _silently_:
+
+- `liquid/d1.3` failed loudly with HTTP 422 (`param: "questions.p0.instructions"`).
+- `openai/gpt-6-luna-decisions` failed loudly with HTTP 400 (`OpenAI Decisions needs instructions on every question`).
+- `typesafe/jev-1.16`, `perplexity/pplx-decider-v1.3:free`, `microsoft/microsoft-decision-1.1`, and `baseten/joey-1` returned **HTTP 200** with **identical collapsed scores** on every passage (`p0 = 2.955, p7 = 2.955` on Perplexity; `2.99` on both for `jev-1.16`).
+
+Single-passage calls separated `p0` and `p7` cleanly (`0.100` vs `2.990` on `jev-1.16`), pointing straight at the gateway adapter: OpenRouter validates `prompt`, while upstream decision providers read `instructions`. Sending **both** fields with identical text enabled batched 21-question separation across all seven working OpenRouter decision models (`rank(p7) = 1`, score deltas of +2.47 to +3.00), cutting HTTP round-trips roughly 20x and halving billed tokens on `jev-1.16` (5,213 vs 10,783 tokens/query). Two free models stayed unusable in smoke testing: `antdigital/lingdt-decision-fast-1.0:free` collapsed to `2.930` across all 20 passages while billing 29,340 tokens, and `nvidia/nemotron-3.5-rerank-8b:free` returned HTTP 400 `DEGRADED`.
+
+Always run a 1-query synthetic separation check before trusting any decision endpoint in batch mode.
+
+### Trap 3: batched index-bleed and position bias
+
+Passing a 1-query smoke test still does not guarantee batched passage indexing is sound. Reversing the 20 candidates on 30 Games Goblin `common` queries (cost: $0.05) caught a bug that would otherwise have looked like a weak model:
+
+| Decision model (30 GG `common` 20-cand probes) | Forward nDCG@10 | Reversed nDCG@10 | Δ (rev - fwd) | Pointwise nDCG@10 | Finding                              |
+| ---------------------------------------------- | --------------: | ---------------: | ------------: | ----------------: | ------------------------------------ |
+| `celeris/celeris-1.1-decision`                 |           82.7% |            82.8% |        +0.1pp |                 - | Order-invariant                      |
+| `perplexity/pplx-decider-v1.3:free`            |           88.2% |            88.4% |        +0.2pp |                 - | Order-invariant                      |
+| `openai/gpt-6-luna-decisions`                  |           84.2% |            83.7% |        -0.4pp |                 - | Order-invariant                      |
+| `cloudflare/clef-flash`                        |           80.7% |            81.5% |        +0.8pp |                 - | Order-invariant                      |
+| `liquid/d1.3`                                  |           84.0% |            86.1% |        +2.1pp |                 - | Mild order sensitivity               |
+| `typesafe/jev-1.16`                            |           90.5% |            84.1% |        -6.4pp |             92.1% | Primacy / listwise bias in RRF order |
+| `microsoft/microsoft-decision-1.1`             |           73.3% |            85.1% |   **+11.8pp** |         **89.3%** | **Batched +1 index-bleed bug**       |
+
+Four models were order-invariant (`celeris-1.1` +0.1pp, `pplx-decider-v1.3:free` +0.2pp, `gpt-6-luna` -0.4pp, `clef-flash` +0.8pp), and `liquid/d1.3` shifted mildly (+2.1pp). `typesafe/jev-1.16` showed primacy bias (-6.4pp reversed), which actually worked in its favour across the full 574 queries because Stage-1 RRF already puts strong candidates near the front.
+
+`microsoft/microsoft-decision-1.1` was a different story. Reversing the candidates _improved_ nDCG@10 by +11.8pp (73.3% to 85.1%), and running it pointwise jumped it to 89.3%. Lag correlations exposed a **+1 index-bleed bug** (`r(+1) = 0.522` vs `r(-1) = 0.366`): each passage's score bled into the next slot. Across all four corpora, that bug turned a respectable 58.01% pointwise reranker into 48.05% batched: **-5.31pp macro (-4.90pp pooled, p=0.0001) worse than not reranking at all.**
+
+One extra Stage-2 lesson surfaced when ablating synthetic query expansion (HyPE) on Games Goblin's 124 answerable pools (2,267 passages, mean 410.8 HyPE chars prepended inside the 900-character cap). Stripping HyPE at Stage 2 collapsed `bge-reranker-base` (**-15.07pp MRR@5**, p=0.0001; -8.87pp Hit@5, p=0.0009), showing how heavily the older cross-encoder leaned on synthetic question overlap. `clef-2` shifted a non-significant -3.82pp MRR@5 (p=0.1373, still 100% Hit@5 on conversational queries), and giving prose the full 900-character budget lifted its gating AUROC from 0.9848 to 0.9912 (cutting hard-gate false refusals from 4/124 to 2/124). If you generate HyPE questions for Stage-1 recall, test whether Stage 2 still needs them before burning half your passage budget on synthetic text.
+
+## Practical decision rule
+
+- **Use hybrid RRF alone (`none`)** when Stage-1 recall is already near-ceiling, queries match corpus wording closely, and zero added latency or cost matters most. Rip out `bge-reranker-base` if it is still running in production.
+- **Use a cheap dedicated reranker (`mongodb/rerank-3` at $0.194/1k or `cohere/rerank-5-fast` at $0.079/1k)** when you only need rank scores, want guaranteed order-invariance, and don't want to maintain a rubric prompt. `mongodb/rerank-3` still won FiQA (54.3%) and shares the overall lead.
+- **Use a cheap batched decision model (`celeris/celeris-1.1-decision` at $0.018/1k or `typesafe/jev-1.16` at $0.109/1k)** when you want top-tier ranking _plus_ inline structured signals (`answerable`, follow-up detection, routing) in one sub-550ms call. Pick `celeris-1.1` for order-invariance (+0.1pp reverse delta) and ~76x lower cost than `clef-2`; pick `jev-1.16` for the slight ranking edge (60.72% vs 59.59%) and faster p50 (434ms vs 520ms) on decent Stage-1 pools. (`pplx-decider-v1.3:free` is great for offline evals at $0, not for a production SLA.)
+- **Use `clef-flash` or `clef-2` as a calibrated soft gate** (not a hard gate, and not `clef-flash` as a reranker) when you need the sharpest probability separation on unanswerable queries (`clef-flash` AUROC 0.9898; `clef-2` prose-only AUROC 0.9912) or want to stay inside Cloudflare Workers AI.
+
+## What this doesn't tell you
+
+- **Macro-average and pooled `n = 574` weight the corpora differently.** Games Goblin contributes 124 answerable queries while SciFact, FiQA, and BRIGHT each contribute 150, so both are reported separately rather than blended.
+- **BRIGHT's Stage-1 ceiling is low.** Mean Recall@20 was 23.3% on biology and 27.2% on economics (45.3% combined Hit@20). Over half of BRIGHT queries never put a relevant document into the top-20 pool; a reasoning-oriented Stage-1 retriever would shift BRIGHT absolutes upward.
+- **Games Goblin differs from the three public corpora in two ways.** Its Stage-1 pools are `hype-first` rather than `prose-only` (isolated directly in the HyPE ablation above), and its 158 probes were curated for the same system rather than held out.
+- **Gating numbers are Stage-2 retrieval-gate measurements.** All answerability AUROC, false-refusal, and true-catch figures measure the Stage-2 decision call on the live Stage-1 pools rather than end-to-end generator refusal rates.
+- **Latency and OpenRouter pricing are a point-in-time snapshot.** Timings were measured from Brisbane, Australia over one day of live API calls; gateway pricing and routing move (for example, `clef-flash` billed $0.038/M via OpenRouter versus $0.09/M on Workers AI during this run), and `:free` endpoints carry no uptime guarantee.
+
+Batched decision models are already good enough to tie dedicated rerankers while throwing in calibrated side-signals for pennies per thousand queries. Just don't trust one until you've tested a synthetic separation probe, reversed 30 candidate lists, and replaced the hard gate with a probability threshold.
