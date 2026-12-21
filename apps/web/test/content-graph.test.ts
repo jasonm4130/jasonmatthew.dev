@@ -11,7 +11,7 @@ import {
 const SLUGS: ReadonlySet<string> = new Set(['applied-ai', 'systems']);
 
 function entry(partial: Partial<GraphEntry> & { id: string }): GraphEntry {
-  return { collection: 'blog', title: partial.id, threads: [], published: true, ...partial };
+  return { collection: 'blog', title: partial.id, threads: [], draft: false, published: true, ...partial };
 }
 
 describe('validateContentGraph', () => {
@@ -58,11 +58,25 @@ describe('validateContentGraph', () => {
     const missingFrag = [entry({ id: 'a', related: [{ label: 'x', href: '/writing/nope#section' }] })];
     expect(() => validateContentGraph(missingFrag, SLUGS)).toThrow(/no such entry/);
 
-    const unpublished = [
+    const toDraft = [
+      entry({ id: 'a', related: [{ label: 'x', href: '/writing/b' }] }),
+      entry({ id: 'b', draft: true, published: false }),
+    ];
+    expect(() => validateContentGraph(toDraft, SLUGS)).toThrow(/is a draft/);
+  });
+
+  it('allows a related link to a scheduled entry, and between drafts', () => {
+    const toScheduled = [
       entry({ id: 'a', related: [{ label: 'x', href: '/writing/b' }] }),
       entry({ id: 'b', published: false }),
     ];
-    expect(() => validateContentGraph(unpublished, SLUGS)).toThrow(/not published/);
+    expect(() => validateContentGraph(toScheduled, SLUGS)).not.toThrow();
+
+    const drafts = [
+      entry({ id: 'a', draft: true, published: false, related: [{ label: 'x', href: '/writing/b' }] }),
+      entry({ id: 'b', draft: true, published: false }),
+    ];
+    expect(() => validateContentGraph(drafts, SLUGS)).not.toThrow();
   });
 
   it('accepts a related link to a published entry and ignores external links', () => {

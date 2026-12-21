@@ -14,16 +14,12 @@ import remarkCallouts from './src/plugins/remark-callouts.mjs';
 import remarkSidenotes from './src/plugins/remark-sidenotes.mjs';
 import rehypeSvgDimensions from './src/plugins/rehype-svg-dimensions.mjs';
 import { kryptonThemes } from './src/lib/krypton-theme.ts';
-import { futureDatedSlugs, blogSlugFromUrl } from './src/utils/article-publish.mjs';
 import { readContentGraph } from './src/utils/content-graph-fs.mjs';
 import { validateContentGraph } from './src/utils/content-graph.ts';
 import { THREAD_SLUGS } from './src/data/threads.ts';
 
-// Scheduled posts (draft:false but future-dated) keep a live /writing/<slug>/ page
-// for OG-image generation + in-situ review, but must stay out of the sitemap.
 const articlesDir = fileURLToPath(new URL('../../packages/content/articles', import.meta.url));
 const projectsDir = fileURLToPath(new URL('../../packages/content/projects', import.meta.url));
-const scheduledSlugs = futureDatedSlugs(articlesDir);
 
 // Fail-closed content-graph gate. Runs on every build path (astro check + astro
 // build both load this config), so a broken thread slug, gapped series or dead
@@ -92,12 +88,7 @@ export default defineConfig({
       },
     }),
     mdx(),
-    sitemap({
-      filter: (page) => {
-        const slug = blogSlugFromUrl(page);
-        return !(slug && scheduledSlugs.has(slug));
-      },
-    }),
+    sitemap(),
   ],
   image: {
     layout: 'constrained',

@@ -10,7 +10,7 @@
 // The `/writing/<id>` article href is constructed here, the single place the
 // renamed route is built for graph rendering.
 import { getCollection, type CollectionEntry } from 'astro:content';
-import { isPublished } from './data-utils';
+import { isVisible } from './data-utils';
 import {
   validateContentGraph,
   seriesEntries,
@@ -44,7 +44,8 @@ function fromArticle(entry: CollectionEntry<'blog'>): ResolvedEntry {
     series: entry.data.series,
     seriesOrder: entry.data.seriesOrder,
     related: entry.data.related as RelatedLink[] | undefined,
-    published: isPublished(entry),
+    draft: entry.data.draft,
+    published: isVisible(entry),
     publishDate: entry.data.publishDate,
     updatedDate: entry.data.updatedDate,
     href: `/writing/${entry.id}`,
@@ -61,7 +62,8 @@ function fromProject(entry: CollectionEntry<'projects'>): ResolvedEntry {
     title: entry.data.title,
     threads: entry.data.threads,
     related: entry.data.related as RelatedLink[] | undefined,
-    published: isPublished(entry),
+    draft: entry.data.draft,
+    published: isVisible(entry),
     publishDate: entry.data.publishDate,
     href: `/projects/${entry.id}`,
     summary: entry.data.description,

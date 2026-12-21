@@ -9,7 +9,7 @@
     "build": {
       "cache": false,
       "dependsOn": ["^build", "test"],
-      "env": ["WORKERS_CI_COMMIT_SHA", "GITHUB_SHA"],
+      "env": ["WORKERS_CI_COMMIT_SHA", "GITHUB_SHA", "WORKERS_CI", "WORKERS_CI_BRANCH"],
       "inputs": ["src/**", "public/**", "astro.config.*", "tsconfig.json", "package.json"],
       "outputs": ["dist/**", ".astro/**"]
     },

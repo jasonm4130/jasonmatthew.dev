@@ -1,10 +1,11 @@
 import { fileURLToPath } from 'node:url';
-import { loadArticleStates, isPublished } from '../utils/article-publish.mjs';
+import { loadEntryStates, isVisible } from '../utils/article-publish.mjs';
 
 const ARTICLES_DIR = fileURLToPath(new URL('../../../../packages/content/articles/', import.meta.url));
+const PROJECTS_DIR = fileURLToPath(new URL('../../../../packages/content/projects/', import.meta.url));
 
-// Root-relative or absolute on-site article URL.
-const ARTICLE_URL = /^(?:(?:https?:)?\/\/(?:www\.)?jasonmatthew\.dev)?\/writing\/([^/?#]+)/i;
+// Root-relative or absolute on-site article or project URL.
+const ENTRY_URL = /^(?:(?:https?:)?\/\/(?:www\.)?jasonmatthew\.dev)?\/(writing|projects)\/([^/?#]+)/i;
 
 /** The string href of a JSX `<a>`, including `href={'...'}`. */
 function jsxHref(node) {
@@ -29,16 +30,17 @@ function collectDefinitions(node, definitions = new Map()) {
 
 function stripLinksToDrafts(node, context) {
   if (!Array.isArray(node.children)) return;
-  const { articles, definitions, now, downgraded } = context;
+  const { entries, definitions, now, preview, downgraded } = context;
   for (let i = 0; i < node.children.length; i++) {
     const child = node.children[i];
-    const slug = linkUrl(child, definitions)?.match(ARTICLE_URL)?.[1];
-    if (slug) {
-      // Unknown slug (link to a missing post) is treated as unpublished, as before.
-      const state = articles.get(slug);
-      if (!state || !isPublished(state, now)) {
+    const match = linkUrl(child, definitions)?.match(ENTRY_URL);
+    if (match) {
+      const [, section, slug] = match;
+      // A link to a missing entry is stripped in every build.
+      const state = entries[section.toLowerCase()].get(slug);
+      if (!state || !isVisible(state, { now, preview })) {
         node.children.splice(i, 1, ...child.children);
-        downgraded.push(slug);
+        downgraded.push(`${section}/${slug}`);
         i--;
         continue;
       }
@@ -47,11 +49,16 @@ function stripLinksToDrafts(node, context) {
   }
 }
 
-export default function remarkRewriteDraftLinks({ articlesDir = ARTICLES_DIR } = {}) {
+export default function remarkRewriteDraftLinks({
+  articlesDir = ARTICLES_DIR,
+  projectsDir = PROJECTS_DIR,
+  preview,
+} = {}) {
   return (tree, file) => {
     const downgraded = [];
     stripLinksToDrafts(tree, {
-      articles: loadArticleStates(articlesDir),
+      entries: { writing: loadEntryStates(articlesDir), projects: loadEntryStates(projectsDir) },
+      preview,
       definitions: collectDefinitions(tree),
       now: Date.now(),
       downgraded,
@@ -60,7 +67,7 @@ export default function remarkRewriteDraftLinks({ articlesDir = ARTICLES_DIR } =
       const sourcePath = file?.history?.[file.history.length - 1] || file?.path || 'unknown';
       const fileName = sourcePath.split('/').pop() || sourcePath;
       console.warn(
-        `[draft-links] ${fileName}: stripped ${downgraded.length} link(s) to unpublished post(s): ${downgraded.join(', ')}`,
+        `[draft-links] ${fileName}: stripped ${downgraded.length} link(s) to unpublished entries: ${downgraded.join(', ')}`,
       );
     }
   };

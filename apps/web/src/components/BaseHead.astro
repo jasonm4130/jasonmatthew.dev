@@ -2,6 +2,7 @@
 import { Font } from 'astro:assets';
 import siteConfig from '@data/site-config';
 import '@/styles/global.css';
+import { isPreviewBuild } from '@utils/article-publish.mjs';
 // Inlined (not <script src>) so the pre-paint theme script costs no render-blocking
 // round-trip — it runs straight from the HTML, which also tightens the no-flash guard.
 import themeToggleSource from '../scripts/theme-toggle.js?raw';
@@ -42,6 +43,7 @@ const resolvedImage = resolveOgImage(Astro.url.pathname, image);
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="generator" content={Astro.generator} />
+{isPreviewBuild() && <meta name="robots" content="noindex" />}
 
 <!-- Self-hosted brand faces (Astro Fonts API). Emits @font-face + preload.
      Preload only the above-the-fold faces: body serif (400) and heading sans

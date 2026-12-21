@@ -45,13 +45,14 @@ test('a non-numeric, negative or empty delay errors before any request', async (
 });
 
 test('with no delay, only published posts are mirrored', async () => {
-  article('live', 'publishDate: 2026-07-01');
-  article('future', 'publishDate: 2026-08-01');
+  article('live', 'publishDate: 2026-07-01\ndraft: false');
+  article('no-draft-line', 'publishDate: 2026-07-01');
+  article('future', 'publishDate: 2026-08-01\ndraft: false');
   article('draft', 'publishDate: 2026-07-01\ndraft: true');
   article('quoted-draft', "publishDate: 2026-07-01\ndraft: 'true'");
-  article('bad-date', 'publishDate: soon');
-  article('no-date', 'excerpt: x');
-  article('bad-yaml', 'publishDate: 2026-07-01\ntags: [unclosed');
+  article('bad-date', 'publishDate: soon\ndraft: false');
+  article('no-date', 'draft: false');
+  article('bad-yaml', 'publishDate: 2026-07-01\ndraft: false\ntags: [unclosed');
 
   await publish({ SYNDICATE_DELAY_DAYS: '0' });
 
@@ -62,7 +63,7 @@ test('with no delay, only published posts are mirrored', async () => {
 });
 
 test('the delay holds back a freshly published post', async () => {
-  article('fresh', 'publishDate: 2026-07-16');
+  article('fresh', 'publishDate: 2026-07-16\ndraft: false');
   await publish();
   assert.equal(posted.length, 0);
 });

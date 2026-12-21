@@ -1,20 +1,9 @@
 import type { CollectionEntry } from 'astro:content';
-import { isPublished as isPublishedAt } from './article-publish.mjs';
+import { isVisible as isVisibleState, publishState } from './article-publish.mjs';
 
-// Used only by writing/[id].astro: it deliberately renders every non-draft post,
-// including future-dated ones, so a scheduled post gets a live URL for OG-image
-// generation + in-situ review before its publishDate. Everything user-facing
-// (listings, RSS, tags, homepage) uses isPublished instead, and the sitemap
-// filter in astro.config.mjs excludes the future-dated ones.
-export function isNotDraft({ data }: { data: { draft?: boolean } }) {
-  return !data.draft;
-}
-
-// The date rule (including the Brisbane offset) lives in article-publish.mjs.
-// The dev server shows scheduled posts.
-export function isPublished({ data }: { data: { draft?: boolean; publishDate: Date } }) {
-  if (data.draft) return false;
-  return import.meta.env.DEV || isPublishedAt({ draft: false, publishDate: data.publishDate }, Date.now());
+/** The collection filter for every page, listing and feed. The rule is in article-publish.mjs. */
+export function isVisible({ data }: { data: { draft?: boolean; publishDate: Date } }) {
+  return isVisibleState(publishState(data), { dev: import.meta.env.DEV });
 }
 
 export function sortItemsByDateDesc(itemA: { data: { publishDate: Date } }, itemB: { data: { publishDate: Date } }) {

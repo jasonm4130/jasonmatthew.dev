@@ -4,17 +4,12 @@ import { getCollection, render } from 'astro:content';
 import BaseLayout from '@layouts/BaseLayout.astro';
 import FormattedDate from '@components/FormattedDate.astro';
 import { kindLabel } from '@data/kinds';
-import { isNotDraft } from '@utils/data-utils';
+import { isVisible } from '@utils/data-utils';
 import { parseInternalHref, type RelatedLink } from '@utils/content-graph';
 import { getContentGraph, getThread, type ResolvedEntry } from '@utils/content-graph-astro';
 
 export const getStaticPaths = (async () => {
-  // Intentional: individual post pages use isNotDraft (not isPublished), so a
-  // draft:false post with a future publishDate gets a live /writing/<slug>/ URL for
-  // OG-image generation and in-situ review before launch. Listings, RSS, tags and
-  // the homepage all gate on the date via isPublished, and astro.config.mjs keeps
-  // these pre-publish pages out of the sitemap. See src/utils/data-utils.ts.
-  const posts = await getCollection('blog', isNotDraft);
+  const posts = await getCollection('blog', isVisible);
   return posts.map((post) => ({ params: { id: post.id }, props: { post } }));
 }) satisfies GetStaticPaths;
 
@@ -35,17 +30,16 @@ const publishedKeys = new Set(graph.all.filter((e) => e.published).map((e) => `$
 const kind = kindLabel(post.data.kind);
 const primaryThread = post.data.threads.map(getThread).find((t) => t != null) ?? null;
 
-// Related cross-links: an internal, published target resolves to a rich card (title +
+// Related cross-links: an internal, visible target resolves to a rich card (title +
 // live dot + description + live/repo hints); an external link stays a plain card; a
-// link to a missing/unpublished entry is omitted. The build gate already fails closed
-// on those (D4), so this render-time filter is defence in depth.
+// link to an entry this build does not show (a scheduled one, say) is omitted.
 type RelatedItem = { link: RelatedLink; entry: ResolvedEntry | null };
 const related = (post.data.related ?? [])
   .map((link): RelatedItem | null => {
     const target = parseInternalHref(link.href);
     if (!target) return { link, entry: null }; // external — pass through
     const key = `${target.collection}:${target.id}`;
-    if (!publishedKeys.has(key)) return null; // unpublished internal — omit
+    if (!publishedKeys.has(key)) return null; // not in this build — omit
     return { link, entry: lookup.get(key) ?? null };
   })
   .filter((r): r is RelatedItem => r != null);

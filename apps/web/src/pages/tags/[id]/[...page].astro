@@ -5,10 +5,10 @@ import BaseLayout from '@layouts/BaseLayout.astro';
 import PostPreview from '@components/PostPreview.astro';
 import Pagination from '@components/Pagination.astro';
 import siteConfig from '@data/site-config';
-import { getAllTags, getPostsByTag, isPublished, sortItemsByDateDesc } from '@utils/data-utils';
+import { getAllTags, getPostsByTag, isVisible, sortItemsByDateDesc } from '@utils/data-utils';
 
 export const getStaticPaths = (async ({ paginate }) => {
-  const posts = await getCollection('blog', isPublished);
+  const posts = await getCollection('blog', isVisible);
   const tags = getAllTags(posts);
   return [...tags.keys()].flatMap((tag) => {
     const filtered = getPostsByTag(posts, tag).sort(sortItemsByDateDesc);

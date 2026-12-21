@@ -3,8 +3,9 @@
 - All dates in frontmatter use ISO 8601 format (YYYY-MM-DD)
 - Excerpts are 1-2 sentences, plain text (no markdown)
 - Tags are lowercase, hyphenated (e.g., "engineering-management")
-- Draft posts (draft: true) are excluded in production builds
-- Scheduled posts (draft: false with a future publishDate) get a live /writing/<slug>/ page for OG-image generation and in-situ review, but are hidden from listings/RSS/homepage and excluded from the sitemap until their date
+- Articles and projects are drafts unless they say `draft: false`
+- A draft, or an entry with a future publishDate, is left out of production builds completely (no page, listing, feed, sitemap or link) and shown in preview builds (non-main branches on Workers Builds)
+- Unfinished drafts live in the private prose-editor repo, not in this public one
 - Blog posts go in packages/content/articles/
 - Projects go in packages/content/projects/
 - Static pages go in packages/content/pages/

@@ -10,7 +10,7 @@ here — this list only tracks the durable follow-ups.
 - [ ] **Cross-link the 15 articles with no `related:`.** Only 2 of 17 articles are
       cross-linked today, so most article footers render no related-work cards. Add
       `related: [{ label, href }]` frontmatter. The content-graph gate fails the build on
-      a link to a missing / unpublished / draft target, so the links stay honest.
+      a link to a missing target, or from a published entry to a draft, so the links stay honest.
       Regenerate this list any time with:
       `for f in packages/content/articles/*.mdx; do grep -q '^related:' "$f" || basename "$f" .mdx; done`
   - [ ] `ai-memory-is-cosmetic`
@@ -26,8 +26,6 @@ here — this list only tracks the durable follow-ups.
   - [ ] `the-side-project-as-a-management-tool`
   - [ ] `what-is-a-senior`
   - [ ] `zero-secrets-in-git`
-  - [ ] `how-would-you-know` — draft; cross-link when it ships
-  - [ ] `rag-eval-harness` — draft; cross-link when it ships
 
 ## Code — this repo
 

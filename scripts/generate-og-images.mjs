@@ -2,6 +2,7 @@
 import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
 import { join, basename, extname } from 'node:path';
 import matter from 'gray-matter';
+import { publishState } from '../apps/web/src/utils/article-publish.mjs';
 import { renderToPng } from './og-templates/render.mjs';
 import { blogTemplate } from './og-templates/blog.mjs';
 import { projectTemplate } from './og-templates/project.mjs';
@@ -58,7 +59,7 @@ async function generateOgImages() {
 
   // Blog posts
   const articles = readContent('articles');
-  const publishedArticles = articles.filter((a) => !a.data.draft);
+  const publishedArticles = articles.filter((a) => !publishState(a.data).draft);
   for (const { slug, data } of publishedArticles) {
     const markup = blogTemplate({
       title: data.title,
@@ -71,7 +72,7 @@ async function generateOgImages() {
 
   // Projects
   const projects = readContent('projects');
-  const publishedProjects = projects.filter((p) => !p.data.draft);
+  const publishedProjects = projects.filter((p) => !publishState(p.data).draft);
   for (const { slug, data } of publishedProjects) {
     const markup = projectTemplate({
       title: data.title,

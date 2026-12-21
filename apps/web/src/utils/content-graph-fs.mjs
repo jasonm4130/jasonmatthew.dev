@@ -1,7 +1,7 @@
 // Build-time disk reader for the content graph. Reads every article + project
 // frontmatter into the normalized GraphEntry shape that content-graph.ts's
-// validator consumes, computing `published` from the same publish-state SSOT the
-// sitemap + draft-link plugin use. Runs in astro.config.mjs (top-level), where the
+// validator consumes, computing `published` with the publish rule in
+// article-publish.mjs. Runs in astro.config.mjs (top-level), where the
 // astro:content API is unavailable — so it reads the files directly, like
 // article-publish.mjs. gray-matter is an explicit apps/web dependency.
 //
@@ -10,7 +10,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, extname, sep } from 'node:path';
 import matter from 'gray-matter';
-import { isPublished, publishState } from './article-publish.mjs';
+import { isVisible, publishState } from './article-publish.mjs';
 
 /**
  * @param {string} dir absolute path to a content collection dir
@@ -31,6 +31,7 @@ function readCollection(dir, collection, now) {
     if (ext !== '.md' && ext !== '.mdx') continue;
     const id = String(name).slice(0, -ext.length).split(sep).join('/');
     const { data } = matter(readFileSync(join(dir, String(name)), 'utf8'), {});
+    const state = publishState(data);
     entries.push({
       id,
       collection,
@@ -40,7 +41,8 @@ function readCollection(dir, collection, now) {
       series: typeof data.series === 'string' ? data.series : undefined,
       seriesOrder: typeof data.seriesOrder === 'number' ? data.seriesOrder : undefined,
       related: Array.isArray(data.related) ? data.related : undefined,
-      published: isPublished(publishState(data), now),
+      draft: state.draft,
+      published: isVisible(state, { now }),
     });
   }
   return entries;

@@ -68,9 +68,15 @@ pnpm dlx @puppeteer/browsers install chrome-headless-shell
 
 `pnpm generate:og` writes `apps/web/public/og/` and the favicons. The pre-commit hook runs it and stages the output whenever anything under `packages/content/` is staged; the build does not generate images, and a test fails if a non-draft article or project has none.
 
+## Publishing
+
+An article or project is public only when its frontmatter says `draft: false` and its `publishDate` has arrived (midnight in Brisbane). Until then the production site has no trace of its page. Unfinished drafts are kept in a separate private repo.
+
 ## Deployment
 
 Cloudflare Workers Builds deploys `main`. A GitHub Actions workflow (`scheduled-rebuild.yml`) also rebuilds and deploys nightly, so scheduled posts appear on their publish date.
+
+Other branches get a preview build from Workers Builds, linked from the pull request. It includes drafts and scheduled posts, is marked "Preview" and sends `noindex`. Preview URLs are public.
 
 ## License
 
