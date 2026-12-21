@@ -11,6 +11,7 @@ import remarkRewriteDraftLinks from './src/plugins/remark-rewrite-draft-links.mj
 import remarkReadingTime from './src/plugins/remark-reading-time.mjs';
 import remarkCallouts from './src/plugins/remark-callouts.mjs';
 import remarkSidenotes from './src/plugins/remark-sidenotes.mjs';
+import rehypeSvgDimensions from './src/plugins/rehype-svg-dimensions.mjs';
 import { kryptonThemes } from './src/lib/krypton-theme.ts';
 import { futureDatedSlugs, blogSlugFromUrl } from './src/utils/article-publish.mjs';
 import { readContentGraph } from './src/utils/content-graph-fs.mjs';
@@ -123,24 +124,31 @@ export default defineConfig({
         subsets: ['latin'],
         fallbacks: ['Georgia', 'serif'],
       },
+      // The mono faces are local subsets of Monaspace (Latin, arrows, box drawing;
+      // calt/texture healing kept), renamed as the OFL requires. Regenerate with
+      // `uv run scripts/subset-fonts.py` from the repo root.
       {
-        provider: fontProviders.fontsource(),
-        name: 'Monaspace Neon',
+        provider: fontProviders.local(),
+        name: 'Notebook Neon',
         cssVariable: '--font-mono-neon',
-        weights: [400, 700],
-        styles: ['normal'],
-        subsets: ['latin'],
+        options: {
+          variants: [
+            { weight: 400, style: 'normal', src: ['./src/assets/fonts/notebook-neon-400.woff2'] },
+            { weight: 700, style: 'normal', src: ['./src/assets/fonts/notebook-neon-700.woff2'] },
+          ],
+        },
         fallbacks: ['ui-monospace', 'monospace'],
       },
       {
-        // The code face — Krypton, the "mechanical" Monaspace member. Same OFL 1.1
-        // family as Neon; used only by article/project code frames + inline `code`.
-        provider: fontProviders.fontsource(),
-        name: 'Monaspace Krypton',
+        // The code face — Krypton, the "mechanical" Monaspace member; used only by
+        // article/project code frames + inline `code`. Both are regular weight only:
+        // the code themes set no bold token.
+        provider: fontProviders.local(),
+        name: 'Notebook Krypton',
         cssVariable: '--font-mono-krypton',
-        weights: [400, 700],
-        styles: ['normal'],
-        subsets: ['latin'],
+        options: {
+          variants: [{ weight: 400, style: 'normal', src: ['./src/assets/fonts/notebook-krypton-400.woff2'] }],
+        },
         fallbacks: ['ui-monospace', 'monospace'],
       },
     ],
@@ -151,6 +159,7 @@ export default defineConfig({
     // reading-time counts words last.
     remarkPlugins: [remarkDirective, remarkCallouts, remarkRewriteDraftLinks, remarkSidenotes, remarkReadingTime],
     rehypePlugins: [
+      rehypeSvgDimensions,
       rehypeSlug,
       [
         rehypeAutolinkHeadings,

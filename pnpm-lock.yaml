@@ -92,6 +92,9 @@ importers:
       remark-directive:
         specifier: ^4.0.0
         version: 4.0.0
+      sharp:
+        specifier: ^0.34.5
+        version: 0.34.5
     devDependencies:
       '@tailwindcss/typography':
         specifier: ^0.5.0

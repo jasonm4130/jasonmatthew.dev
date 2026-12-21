@@ -275,6 +275,7 @@
 /* Inline code (not inside pre blocks) */
 .prose :where(code):not(:where(pre *, [class~='not-prose'], [class~='not-prose'] *)) {
   font-size: 0.875em;
+  font-weight: 400;
   padding: 0.2em 0.4em;
   border-radius: 0.25rem;
   background-color: var(--color-surface);
@@ -562,6 +563,7 @@
   border-radius: 2px;
   background: var(--code-bg);
   font-family: var(--font-mono-code);
+  font-weight: 400;
   font-size: 0.86em;
 }
 
