@@ -3,7 +3,7 @@ import { createMarkdownProcessor, type MarkdownProcessor } from '@astrojs/markdo
 import config from '../astro.config.mjs';
 
 // Parses real markdown through Astro's processor with the site's own remark plugin
-// list, so what remark-directive actually emits (and the plugin order) is under test.
+// list, so what the directive parser actually emits (and the plugin order) is under test.
 let processor: MarkdownProcessor;
 beforeAll(async () => {
   processor = await createMarkdownProcessor({
@@ -22,21 +22,25 @@ describe('directive syntax in prose', () => {
     },
   );
 
-  it('keeps formatting inside a text directive label', async () => {
+  it('leaves brackets after a colon word to markdown', async () => {
     expect(await render('A :word[*big* 1:1]{a=b} here.')).toBe('<p>A :word[<em>big</em> 1:1]{a=b} here.</p>');
+    expect(await render('At re:Invent[link](url).')).toBe('<p>At re:Invent<a href="url">link</a>.</p>');
+    const footnoted = await render('At re:Invent[^1].\n\n[^1]: Las Vegas.');
+    expect(footnoted).toContain('At re:Invent<sup class="sn-ref">1</sup>');
+    expect(footnoted).toContain('Las Vegas.');
   });
 
-  it('restores a leaf directive as its own paragraph', async () => {
+  it('leaves leaf directive syntax as its own paragraph', async () => {
     expect(await render('Before.\n\n::x\n\nAfter.')).toBe('<p>Before.</p>\n<p>::x</p>\n<p>After.</p>');
   });
 
-  it('restores directives in headings, lists, quotes and footnotes', async () => {
-    const html = await render('## The 1:1\n\n- a 2:1 split\n\n> re:Invent now[^1]\n\n[^1]: At 3:56.');
+  it('keeps colons in headings, lists, quotes and footnotes', async () => {
+    const html = await render('## The 1:1\n\n- a 2:1 split\n\n> re:Invent[^1]\n\n[^1]: At 3:56.');
     for (const text of ['The 1:1', 'a 2:1 split', 're:Invent', 'At 3:56.']) expect(html).toContain(text);
     expect(html).not.toContain('<div></div>');
   });
 
-  it('counts a restored ratio as one word', async () => {
+  it('counts a ratio as one word', async () => {
     const { metadata } = await processor.render('A 1:1 meeting.');
     expect(metadata.frontmatter.words).toBe(3);
   });

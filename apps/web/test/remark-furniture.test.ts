@@ -252,7 +252,7 @@ describe('remark-callouts', () => {
         },
       ],
     };
-    remarkCallouts()(tree as any, { value: '' } as any);
+    remarkCallouts()(tree as any);
 
     const aside = (tree.children as any[])[0];
     expect(aside.data.hName).toBe('aside');
@@ -271,14 +271,14 @@ describe('remark-callouts', () => {
       type: 'root',
       children: [{ type: 'containerDirective', name: 'warn', attributes: {}, children: [paragraph([text('body')])] }],
     };
-    remarkCallouts()(tree as any, { value: '' } as any);
+    remarkCallouts()(tree as any);
     const label = (tree.children as any[])[0].children[0];
     expect(label.children[0].value).toBe('Warn');
   });
 
   it('leaves non-directive content untouched', () => {
     const tree = { type: 'root', children: [paragraph([text('plain')])] };
-    remarkCallouts()(tree as any, { value: '' } as any);
+    remarkCallouts()(tree as any);
     expect((tree.children as any[])[0].type).toBe('paragraph');
     expect((tree.children as any[])[0].data).toBeUndefined();
   });
