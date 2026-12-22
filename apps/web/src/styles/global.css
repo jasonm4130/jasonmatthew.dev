@@ -293,13 +293,9 @@
 
 /* ─── Heading Anchor Links ────────────────────────────────── */
 
-:is(h2, h3, h4, h5, h6):has(.heading-anchor) {
-  display: flex;
-  align-items: baseline;
-  gap: 0.25em;
-}
-
-.heading-anchor {
+:is(h2, h3, h4, h5, h6) .heading-anchor {
+  margin-left: 0.25em;
+  background: none;
   text-decoration: none;
 }
 
@@ -541,7 +537,7 @@
 
 .art-prose :where(h2) {
   position: relative;
-  margin: 50px 0 0;
+  margin: 50px 0 14px;
   font-family: var(--font-sans);
   font-weight: 600;
   font-size: 1.3rem;
