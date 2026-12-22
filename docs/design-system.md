@@ -112,6 +112,19 @@ Astro renders this at build time.[^1]
   breaks the cycle: the back-reference renders as a bare marker rather than recursing, so a
   malformed footnote never crashes the build.
 
+## Figures
+
+An article's key chart is an `.astro` component in `apps/web/src/components/figures/`,
+imported at the top of the MDX, with its caption as the slot. Charts are built from HTML and
+CSS at build time (no chart library, no client script), so labels keep their size on a phone.
+Coral marks the thing the article is about; everything else is ink, and differs in shape as
+well as colour. Keep the numbers in `src/data/` with a test that compares them to the
+article's table (`test/reranker-chart.test.ts`).
+
+The homepage leads with the latest article. If its slug is in `LEAD_FIGURES`
+(`components/figures/index.ts`) the chart runs beside it, without a caption; otherwise the
+title and excerpt stand alone.
+
 ## Series navigation — dormant
 
 The article footer renders a chapter list + prev/next arrows **only when** an article sets

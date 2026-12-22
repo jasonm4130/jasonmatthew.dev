@@ -3,7 +3,7 @@ import type { ResolvedEntry } from '@utils/content-graph-astro';
 
 interface Props {
   project: ResolvedEntry;
-  /** `home` rules each row underneath; `index` rules between rows, with a narrower name column. */
+  /** `home` rules above every row; `index` only between rows, with a narrower name column. */
   variant: 'home' | 'index';
 }
 
@@ -35,7 +35,7 @@ const stack = project.technologies
 
   .home {
     grid-template-columns: 200px 1fr fit-content(280px);
-    border-bottom: 1px solid var(--hair);
+    border-top: 1px solid var(--hair);
   }
 
   .index {
@@ -85,7 +85,7 @@ const stack = project.technologies
 
   .p-stack {
     font-family: var(--font-mono);
-    font-size: 0.67rem;
+    font-size: 0.75rem;
     color: var(--faint);
     text-align: right;
   }

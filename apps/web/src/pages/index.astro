@@ -2,114 +2,91 @@
 import BaseLayout from '@layouts/BaseLayout.astro';
 import WorkRow from '@components/notebook/WorkRow.astro';
 import StreamRow from '@components/notebook/StreamRow.astro';
+import { LEAD_FIGURES } from '@components/figures';
+import { kindLabel } from '@data/kinds';
 import { getContentGraph, THREADS } from '@utils/content-graph-astro';
 import { shortDate } from '@utils/dates';
 
 const graph = await getContentGraph();
-const posts = graph.articles; // published, newest first
-const recent = posts.slice(0, 6);
-
-const foreground = THREADS.filter((t) => t.foreground);
-const threadArticles = (slug: string) => posts.filter((p) => p.threads.includes(slug));
+const [lead, ...older] = graph.articles; // published, newest first
+const recent = older.slice(0, 5);
+const LeadFigure = lead && LEAD_FIGURES[lead.id];
 
 const featured = graph.projects.filter((p) => p.featured).slice(0, 4);
 
-const pieceCount = (n: number) => `${n} ${n === 1 ? 'piece' : 'pieces'}`;
+const threads = THREADS.map((thread) => {
+  const pieces = graph.articles.filter((a) => a.threads.includes(thread.slug)).length;
+  const shipped = graph.projects.filter((p) => p.threads.includes(thread.slug)).length;
+  const counts = [pieces && `${pieces} ${pieces === 1 ? 'piece' : 'pieces'}`, shipped && `${shipped} shipped`];
+  return { ...thread, count: counts.filter(Boolean).join(' · ') };
+});
 ---
 
 <BaseLayout width="wide">
   <header class="shell mast">
-    <div class="kicker">AI-native builder &amp; writer</div>
     <h1 class="identity">
       I build production AI systems (retrieval, fine-tuning, agents on the edge) and write about the <span class="coral"
         >engineering underneath the hype</span
       >.
     </h1>
-    <div class="now">
+    <p class="now">
       <span class="lab">Now</span>
-      <span>Eval harnesses, and working out continual-learning for real-world RAG.</span>
-    </div>
+      Eval harnesses, and working out continual-learning for real-world RAG.
+    </p>
   </header>
 
-  <!-- Two foregrounded threads -->
-  <section class="shell sec">
-    <div class="sec-head">
-      <h2 class="lbl">Working threads</h2>
-      <span class="rule"></span>
-      <span class="idx">the two I'm deepest in</span>
-    </div>
-    <div class="tgrid">
-      {
-        foreground.map((thread) => {
-          const latest = threadArticles(thread.slug).slice(0, 3);
-          return (
-            <a href={`/threads/${thread.slug}`} class="thread">
-              <span class="thread-top">
-                <span class="thread-name">{thread.title}</span>
-                <span class="thread-n">{pieceCount(threadArticles(thread.slug).length)}</span>
-              </span>
-              <p class="thread-desc">{thread.description}</p>
-              <div class="thread-pieces">
-                {latest.map((piece) => (
-                  <span class="tp">
-                    <span class="tp-d">{shortDate(piece.publishDate)}</span>
-                    <span class="tp-t">{piece.title}</span>
-                  </span>
-                ))}
-              </div>
-              <span class="thread-open">Open thread &rarr;</span>
+  {
+    lead && (
+      <section class="shell lead-band" aria-labelledby="lead-title">
+        <div class:list={['lead', { solo: !LeadFigure }]}>
+          <div class="lead-text">
+            <div class="lead-meta">
+              Latest, {shortDate(lead.publishDate)}
+              {lead.kind && <span> · {kindLabel(lead.kind)}</span>}
+            </div>
+            <h2 id="lead-title" class="lead-title">
+              <a href={lead.href} transition:name={`title-${lead.id}`}>
+                {lead.title}
+              </a>
+            </h2>
+            <p class="lead-sum">{lead.summary}</p>
+            <a href={lead.href} class="more-link" aria-label={`Read ${lead.title}`}>
+              Read it &rarr;
             </a>
-          );
-        })
-      }
-    </div>
-  </section>
+          </div>
+          {LeadFigure && <LeadFigure />}
+        </div>
+      </section>
+    )
+  }
 
-  <!-- The stream -->
   <section class="shell sec">
-    <div class="sec-head">
-      <h2 class="lbl">Writing</h2>
-      <span class="rule"></span>
-      <span class="idx">{posts.length} published</span>
-    </div>
+    <h2 class="sec-title">Writing</h2>
     {
       recent.map((post) => (
         <StreamRow href={post.href} date={shortDate(post.publishDate)} title={post.title} kind={post.kind} />
       ))
     }
-    <a href="/writing" class="more-link">The full archive &rarr;</a>
+    <a href="/writing" class="more-link">All {graph.articles.length} pieces &rarr;</a>
   </section>
 
-  <!-- Shipped work -->
   <section class="shell sec">
-    <div class="sec-head">
-      <h2 class="lbl">Shipped</h2>
-      <span class="rule"></span>
-      <span class="idx">selected &middot; live &amp; open-source</span>
-    </div>
+    <h2 class="sec-title">Shipped</h2>
     {featured.map((project) => <WorkRow project={project} variant="home" />)}
     <a href="/projects" class="more-link">All work &rarr;</a>
   </section>
 
-  <!-- Threads index -->
   <section class="shell sec">
-    <div class="sec-head">
-      <h2 class="lbl">All threads</h2>
-      <span class="rule"></span>
-      <span class="idx">the notebook's index</span>
-    </div>
+    <h2 class="sec-title">Threads</h2>
     <div class="tindex">
       {
-        THREADS.map((thread) => (
-          <a
-            href={`/threads/${thread.slug}`}
-            class:list={['ti-row', { demoted: !thread.foreground && thread.slug === 'leadership' }]}
-          >
-            <span class="ti-l">
+        threads.map((thread) => (
+          <a href={`/threads/${thread.slug}`} class="ti-row">
+            <span class="ti-top">
               <span class="ti-name">{thread.title}</span>
-              <span class="ti-desc">{thread.blurb}</span>
+              <span class="ti-n">{thread.count}</span>
             </span>
-            <span class="ti-n">{graph.threadCount(thread.slug)}</span>
+            <span class="ti-desc">{thread.description}</span>
           </a>
         ))
       }
@@ -119,28 +96,19 @@ const pieceCount = (n: number) => `${n} ${n === 1 ? 'piece' : 'pieces'}`;
 
 <style>
   .mast {
-    /* padding-block only — a `padding` shorthand would zero the inline padding
+    /* padding-block only: a `padding` shorthand would zero the inline padding
        .shell provides, dropping the mobile gutter (content flush to the edge). */
-    padding-block: 72px 44px;
-    border-bottom: 1px solid var(--border);
-  }
-
-  .kicker {
-    font-family: var(--font-mono);
-    font-size: 0.72rem;
-    text-transform: uppercase;
-    letter-spacing: 0.19em;
-    color: var(--muted);
+    padding-block: 84px 60px;
   }
 
   .identity {
+    margin: 0;
     font-family: var(--font-serif);
-    font-size: clamp(1.5rem, 3.3vw, 2.05rem);
+    font-size: clamp(1.85rem, 4.7vw, 3.1rem);
     font-weight: 400;
-    line-height: 1.42;
-    letter-spacing: -0.012em;
-    margin: 22px 0 0;
-    max-width: 33ch;
+    line-height: 1.24;
+    letter-spacing: -0.022em;
+    text-wrap: balance;
     color: var(--ink);
   }
 
@@ -149,162 +117,83 @@ const pieceCount = (n: number) => `${n} ${n === 1 ? 'piece' : 'pieces'}`;
   }
 
   .now {
-    display: flex;
-    align-items: baseline;
-    gap: 10px;
-    margin-top: 26px;
-    font-family: var(--font-mono);
-    font-size: 0.77rem;
-    color: var(--faint);
-    font-variant-numeric: tabular-nums;
+    margin: 30px 0 0;
+    font-family: var(--font-serif);
+    font-size: 1rem;
+    line-height: 1.6;
+    color: var(--muted);
   }
 
   .now .lab {
+    margin-right: 8px;
+    font-family: var(--font-sans);
+    font-weight: 600;
+    font-size: 0.9rem;
+    color: var(--ink);
+  }
+
+  /* The latest piece, with its key chart where it has one */
+  .lead {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: 56px;
+    align-items: center;
+    padding-block: 48px;
+    border-block: 1px solid var(--border);
+  }
+
+  .lead.solo {
+    grid-template-columns: minmax(0, 46rem);
+  }
+
+  .lead-meta {
+    font-family: var(--font-sans);
+    font-size: 0.82rem;
+    color: var(--muted);
+  }
+
+  .lead-title {
+    margin: 12px 0 0;
+    font-family: var(--font-serif);
+    font-size: clamp(1.45rem, 2.4vw, 1.8rem);
+    font-weight: 700;
+    line-height: 1.26;
+    letter-spacing: -0.014em;
+  }
+
+  .lead-title a {
+    color: var(--ink);
+    text-decoration: none;
+    transition: color var(--dur-2) var(--ease-standard);
+  }
+
+  .lead-title a:hover {
     color: var(--coral);
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-    font-size: 0.7rem;
+  }
+
+  .lead-sum {
+    margin: 16px 0 0;
+    font-family: var(--font-serif);
+    font-size: 0.95rem;
+    line-height: 1.65;
+    color: var(--muted);
   }
 
   .sec {
-    padding-block: 42px 4px;
+    padding-block: 60px 0;
   }
 
-  .sec-head {
-    display: flex;
-    align-items: baseline;
-    gap: 16px;
-    margin-bottom: 8px;
-  }
-
-  .sec-head .lbl {
-    font-family: var(--font-mono);
-    font-size: 0.74rem;
-    text-transform: uppercase;
-    letter-spacing: 0.15em;
-    color: var(--coral);
-    white-space: nowrap;
-    /* an h2 for the outline — undo the base heading weight and leading */
-    font-weight: 400;
-    line-height: inherit;
-    margin: 0;
-  }
-
-  .sec-head .rule {
-    flex: 1;
-    height: 1px;
-    background: var(--border);
-    position: relative;
-    top: -4px;
-  }
-
-  .sec-head .idx {
-    font-family: var(--font-mono);
-    font-size: 0.71rem;
-    color: var(--muted);
-    white-space: nowrap;
-  }
-
-  /* Foregrounded thread cards */
-  .tgrid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 18px;
-    margin-top: 22px;
-  }
-
-  .thread {
-    display: flex;
-    flex-direction: column;
-    border: 1px solid var(--border);
-    background: var(--surface);
-    padding: 22px 22px 20px;
-    text-decoration: none;
-    color: inherit;
-    transition:
-      border-color 0.18s ease,
-      background 0.18s ease;
-  }
-
-  .thread:hover {
-    border-color: var(--coral);
-  }
-
-  .thread-top {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 12px;
-  }
-
-  .thread-name {
+  .sec-title {
+    margin: 0 0 14px;
     font-family: var(--font-sans);
+    font-size: 1.3rem;
     font-weight: 700;
-    font-size: 1.1rem;
-    letter-spacing: -0.015em;
+    letter-spacing: -0.018em;
     color: var(--ink);
-  }
-
-  .thread-n {
-    font-family: var(--font-mono);
-    font-size: 0.68rem;
-    color: var(--faint);
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    white-space: nowrap;
-  }
-
-  .thread-desc {
-    font-family: var(--font-serif);
-    font-size: 0.95rem;
-    line-height: 1.6;
-    color: var(--body2);
-    margin: 12px 0 16px;
-  }
-
-  .thread-pieces {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    border-top: 1px solid var(--border);
-    padding-top: 15px;
-  }
-
-  .tp {
-    display: grid;
-    grid-template-columns: 52px 1fr;
-    gap: 12px;
-    align-items: baseline;
-  }
-
-  .tp-d {
-    font-family: var(--font-mono);
-    font-size: 0.69rem;
-    color: var(--muted);
-    white-space: nowrap;
-  }
-
-  .tp-t {
-    font-family: var(--font-sans);
-    font-size: 0.9rem;
-    font-weight: 500;
-    color: var(--ink);
-    line-height: 1.36;
-    letter-spacing: -0.005em;
-  }
-
-  .thread-open {
-    font-family: var(--font-sans);
-    font-weight: 600;
-    font-size: 0.84rem;
-    color: var(--coral);
-    margin-top: 17px;
   }
 
   .more-link {
     display: inline-flex;
-    align-items: center;
-    gap: 8px;
     margin-top: 22px;
     font-family: var(--font-sans);
     font-weight: 600;
@@ -313,93 +202,90 @@ const pieceCount = (n: number) => `${n} ${n === 1 ? 'piece' : 'pieces'}`;
     text-decoration: none;
   }
 
-  /* Compact threads index */
+  .more-link:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+  }
+
   .tindex {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 0 44px;
-    margin-top: 20px;
+    gap: 0 56px;
   }
 
   .ti-row {
+    display: block;
+    padding: 18px 0 20px;
+    border-top: 1px solid var(--hair);
+    text-decoration: none;
+    color: inherit;
+  }
+
+  .ti-top {
     display: flex;
     align-items: baseline;
     justify-content: space-between;
     gap: 14px;
-    padding: 13px 0;
-    border-bottom: 1px solid var(--hair);
-    text-decoration: none;
-    color: inherit;
-    transition: transform 0.18s ease;
-  }
-
-  .ti-row:hover {
-    transform: translateX(6px);
-  }
-
-  .ti-l {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
   }
 
   .ti-name {
     font-family: var(--font-sans);
     font-weight: 600;
-    font-size: 0.98rem;
+    font-size: 1.03rem;
     letter-spacing: -0.01em;
     color: var(--ink);
-    transition: color 0.18s ease;
+    transition: color var(--dur-2) var(--ease-standard);
   }
 
   .ti-row:hover .ti-name {
     color: var(--coral);
   }
 
-  .ti-desc {
-    font-family: var(--font-serif);
-    font-size: 0.82rem;
-    color: var(--faint);
-    line-height: 1.4;
-  }
-
   .ti-n {
     font-family: var(--font-mono);
-    font-size: 0.67rem;
+    font-size: 0.75rem;
     color: var(--faint);
     white-space: nowrap;
   }
 
-  .ti-row.demoted .ti-name {
+  .ti-desc {
+    display: block;
+    margin-top: 6px;
+    font-family: var(--font-serif);
+    font-size: 0.93rem;
+    line-height: 1.55;
     color: var(--muted);
-    font-weight: 500;
+  }
+
+  @media (max-width: 900px) {
+    .lead {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 40px;
+    }
   }
 
   @media (max-width: 720px) {
     .mast {
-      padding-block: 48px 36px;
+      padding-block: 48px 40px;
     }
 
-    .tgrid,
+    .lead {
+      padding-block: 36px;
+    }
+
+    .sec {
+      padding-block: 48px 0;
+    }
+
     .tindex {
       grid-template-columns: 1fr;
-    }
-
-    .tindex {
-      gap: 0;
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .thread,
-    .ti-row,
+    .lead-title a,
     .ti-name {
       transition: none;
-    }
-
-    /* No instant position jump on hover either — colour still changes. */
-    .ti-row:hover {
-      transform: none;
     }
   }
 </style>
