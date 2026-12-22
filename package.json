@@ -12,6 +12,7 @@
     "prepare": "husky",
     "check-contrast": "node scripts/check-contrast.mjs",
     "generate:og": "node scripts/generate-og-images.mjs",
+    "post": "uv run --project scripts/post post",
     "generate:diagrams": "node scripts/render-diagrams.mjs"
   },
   "devDependencies": {

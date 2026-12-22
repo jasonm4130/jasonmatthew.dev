@@ -5,7 +5,7 @@
 - Tags are lowercase, hyphenated (e.g., "engineering-management")
 - Articles and projects are drafts unless they say `draft: false`
 - A draft, or an entry with a future publishDate, is left out of production builds completely (no page, listing, feed, sitemap or link) and shown in preview builds (non-main branches on Workers Builds)
-- Unfinished drafts live in the private prose-editor repo, not in this public one
+- Unfinished drafts live in the private vault (`~/Code/main-vault/drafts/blog/`), not in this public repo
 - Blog posts go in packages/content/articles/
 - Projects go in packages/content/projects/
 - Static pages go in packages/content/pages/

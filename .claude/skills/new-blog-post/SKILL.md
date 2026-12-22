@@ -6,13 +6,14 @@ allowed-tools: Read, Bash
 
 Create a new blog post: $ARGUMENTS
 
-Drafts are written in the private `prose-editor` repo, not in this public one.
+Drafts are written in the private vault, in `~/Code/main-vault/drafts/blog/`, not in
+this public repo.
 
 ## Steps
 
-1. In `~/Code/prose-editor`, run `uv run post new <slug> --title "..."`. It creates
-   `drafts/<slug>.mdx` with `draft: true` and never overwrites.
-2. Add the outline there, following that repo's `AGENTS.md`.
-3. Check it with `uv run post check <slug>`.
+1. Run `pnpm post new <slug> --title "..."` from this repo. It creates `<slug>.mdx`
+   there with `draft: true` and never overwrites.
+2. Add the outline to that file.
+3. Check it with `pnpm post check <slug>`.
 
-`uv run post publish <slug> [YYYY-MM-DD]` opens the pull request that adds it here.
+`pnpm post publish <slug> [YYYY-MM-DD]` opens the pull request that adds it here.
