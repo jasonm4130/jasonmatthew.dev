@@ -5,7 +5,7 @@ import RailNote from '@components/notebook/RailNote.astro';
 import NowRow from '@components/notebook/NowRow.astro';
 
 // Manually maintained — updated when things change, not on a schedule.
-const updated = 'July 2026';
+const updated = 'December 2026';
 ---
 
 <BaseLayout
@@ -32,9 +32,14 @@ const updated = 'July 2026';
         <RailNote marker="Current" annotation="The short list." />
       </div>
       <div class="nb-body">
+        <NowRow label="Work">
+          Models and evals at Magentus, using AI to take the administrative load off clinicians so they can focus on
+          actually helping people.
+        </NowRow>
         <NowRow label="Building">Evals and continual learning for production AI, on the side.</NowRow>
         <NowRow label="Writing">
-          Two pieces in flight: an eval harness you can point at your own RAG, and why 'it feels faster' isn't evidence.
+          Just published: <a href="/writing/decision-model-rerankers">decision models as rerankers</a>, tested on 608
+          queries.
         </NowRow>
         <NowRow label="Shipped">
           Skopia: privacy-first web analytics you self-host on your own Cloudflare account.
@@ -51,7 +56,7 @@ const updated = 'July 2026';
     gap: 8px;
     margin: 20px 0 0;
     font-family: var(--font-mono);
-    font-size: 0.68rem;
+    font-size: 0.75rem;
     text-transform: uppercase;
     letter-spacing: 0.09em;
     color: var(--faint);
