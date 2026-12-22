@@ -21,6 +21,8 @@ Fix BLOCK findings by rewriting, never by exempting:
 - **banned-word / marketing-ai / influencer-fluff** → delete or replace with a plain, specific word.
 - Read every WARN and act or consciously keep (say which).
 
+For a longer piece, `python3 scripts/slop_tells.py --hits <file> <published article>` measures AI-prose habits (even rhythm, triplets, few numbers, little first person) side by side. They are measurements, not limits: never push them all to zero.
+
 ## Tier 2 — judgment checklist
 
 Compare against two published anchors: `packages/content/articles/ai-memory-is-cosmetic.mdx`, `packages/content/projects/goblins-game-parlour.mdx`.

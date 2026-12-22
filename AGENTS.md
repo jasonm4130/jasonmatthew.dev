@@ -36,8 +36,13 @@
   scheduled entries, sends `noindex` and is marked "Preview". Everything else, including
   GitHub Actions and local builds, is production. The dev server shows scheduled entries,
   not drafts.
-- Unfinished drafts are kept in the private `prose-editor` repo, not here. This repo is
-  public.
+- Unfinished drafts are kept in `drafts/blog/` in Jason's private vault
+  (`~/Code/main-vault`), not here. This repo is public.
+- `pnpm post new <slug>`, `pnpm post check <slug>` and
+  `pnpm post publish <slug> [YYYY-MM-DD]` work on those drafts (`POST_DRAFTS` overrides the
+  folder). `check` builds the draft in a temporary worktree. `publish` opens a PR and never
+  merges: merging publishes it, on its date if that is later. The draft stays as it is.
+  Tests: `uv run --project scripts/post pytest scripts/post`.
 
 ## Code
 
@@ -47,7 +52,7 @@
 ## Content
 
 - `content:` is an in-use commit type here, alongside the conventional set.
-- Start a new post with `uv run post new <slug>` in `~/Code/prose-editor`.
+- Start a new post with `pnpm post new <slug>`.
 - Read `docs/design-system.md` before authoring article MDX — it documents the prose
   furniture (`:::note[Label]` callouts, `[^n]` footnotes rendered as Tufte margin
   notes) and the Krypton code-theme token roles.

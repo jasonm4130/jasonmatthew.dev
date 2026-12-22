@@ -27,6 +27,8 @@ jobs:
       - run: pnpm lint
       - run: pnpm format:check
       - run: node --test scripts/voice-lint.test.mjs scripts/syndicate-devto.test.mjs
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv run --project scripts/post --locked pytest scripts/post
       # Full pre-merge gate: `turbo build` depends on `test`, so this runs the
       # component + publish-state suites AND the content-graph gate, the contrast
       # gate, `astro check`, and a production build. A broken thread/series/related
