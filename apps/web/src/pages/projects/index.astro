@@ -1,14 +1,30 @@
 ---
 import BaseLayout from '@layouts/BaseLayout.astro';
+import WorkFeature from '@components/notebook/WorkFeature.astro';
 import WorkRow from '@components/notebook/WorkRow.astro';
 import PageHead from '@components/notebook/PageHead.astro';
 import RailNote from '@components/notebook/RailNote.astro';
 import Meta from '@components/notebook/Meta.astro';
 import { getContentGraph } from '@utils/content-graph-astro';
+import formrecapShot from '@/assets/projects/formrecap-hero.png';
+import goblinsShot from '@/assets/projects/goblins-parlour-hero.png';
+import skopiaShot from '@/assets/projects/skopia-hero.png';
 
 const graph = await getContentGraph();
 const projects = graph.projects; // published, sortOrder order
 const liveCount = projects.filter((p) => p.liveUrl).length;
+
+// The projects shown with a picture; the rest follow as a list. Both keep sortOrder order.
+const shots = new Map([
+  ['formrecap', { src: formrecapShot, alt: 'The FormRecap home page, with its recovery dashboard' }],
+  ['skopia', { src: skopiaShot, alt: 'The Skopia home page, with a live visitor map running on simulated traffic' }],
+  ['goblins-game-parlour', { src: goblinsShot, alt: "The Goblin's Game Parlour: a catalogue of games to ask about" }],
+]);
+const pictured = projects.flatMap((project) => {
+  const shot = shots.get(project.id);
+  return shot ? [{ project, shot }] : [];
+});
+const listed = projects.filter((project) => !shots.has(project.id));
 ---
 
 <BaseLayout
@@ -34,10 +50,17 @@ const liveCount = projects.filter((p) => p.liveUrl).length;
       </div>
 
       <div class="nb-rail">
-        <RailNote num="/01" label="Projects" annotation="The shipped record." />
+        <RailNote num="/01" label="Selected" annotation="Where to start." />
       </div>
       <div class="nb-body">
-        {projects.map((project) => <WorkRow project={project} variant="index" />)}
+        {pictured.map(({ project, shot }, i) => <WorkFeature project={project} shot={shot} eager={i === 0} />)}
+      </div>
+
+      <div class="nb-rail">
+        <RailNote num="/02" label="Also shipped" annotation="The rest of the record." />
+      </div>
+      <div class="nb-body">
+        {listed.map((project) => <WorkRow project={project} variant="index" />)}
       </div>
     </div>
   </div>
