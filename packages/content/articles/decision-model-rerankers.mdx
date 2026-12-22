@@ -17,11 +17,19 @@ related:
     href: /projects/goblins-game-parlour
 ---
 
+import RerankerCostChart from '@components/figures/RerankerCostChart.astro';
+
 Since Anthropic's September 2024 Contextual Retrieval write-up reported up to a 67% reduction in top-20 retrieval failures by stacking contextual embeddings, contextual BM25, and a reranker, hybrid search plus a Stage-2 cross-encoder has been the default production RAG recipe. Managed platforms make it easy to leave that stack on autopilot. Cloudflare Workers AI, for example, still ships September 2023's `@cf/baai/bge-reranker-base` as its built-in reranker.
 
 Late-2026 typed decision models (`typesafe/jev`, `cloudflare/clef`, `celeris/celeris-1.1-decision`, `liquid/d1.3`) arrived marketed for classification, moderation, and routing rather than search reranking. Instead of generating free text, they accept a structured `state` and a map of typed questions (`score`, `choice`, `noul`), then return probability distributions in one forward pass, usually at $0 output-token cost.
 
 I first tried one as a Stage-2 reranker inside [The Goblin's Game Parlour](/projects/goblins-game-parlour), my board-game rules app on Cloudflare Workers. Swapping `@cf/baai/bge-reranker-base` for a single batched call to `@cf/cloudflare/clef-2` lifted MRR@5 by +10.59 percentage points on conversational player queries (p=0.0251), at $1.41 per thousand queries: more than the DeepSeek v4.1 Flash generator (~$0.80 per thousand turns). That prompted the broader question: does batched decision-model reranking hold up across standard public benchmarks, and can cheaper decision models match dedicated rerankers without costing more than generation?
+
+<RerankerCostChart>
+  Macro nDCG@10 across four corpora against average cost. Pooled paired tests found no significant difference between
+  `mongodb/rerank-3` and four of the decision models, all of them cheaper. The full numbers are in the leaderboard
+  below.
+</RerankerCostChart>
 
 ## The technique: single-call listwise reranking and inline gating
 

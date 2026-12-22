@@ -1,0 +1,283 @@
+---
+import { ARMS, BASELINE, type RerankerArm } from '@data/reranker-benchmark';
+
+// Placed in HTML with percentages, not drawn in SVG, so the labels keep their size on a phone.
+const Y = { min: 46, max: 62 };
+const Y_TICKS = [48, 52, 56, 60];
+const X = { min: 0.01, max: 2 };
+const X_TICKS = [
+  { cost: 0, text: 'Free' },
+  { cost: 0.01, text: '$0.01' },
+  { cost: 0.1, text: '$0.10' },
+  { cost: 1, text: '$1' },
+];
+
+// Cost is a log scale, which has no zero: free models get their own column at the left.
+const FREE_AT = 4;
+const LOG_FROM = 18;
+
+const y = (ndcg: number) => ((ndcg - Y.min) / (Y.max - Y.min)) * 100;
+const x = (cost: number) =>
+  cost === 0 ? FREE_AT : LOG_FROM + (Math.log10(cost / X.min) / Math.log10(X.max / X.min)) * (100 - LOG_FROM);
+
+const at = (arm: RerankerArm) => `left:${x(arm.cost).toFixed(2)}%;bottom:${y(arm.ndcg).toFixed(2)}%`;
+const money = (cost: number) => (cost === 0 ? 'free' : `$${cost.toFixed(3)} per 1,000 queries`);
+---
+
+<figure class="rcc not-prose">
+  <div class="top">
+    <div class="ytitle">Ranking quality (nDCG@10)</div>
+    <div class="key">
+      <span><i class="dot decision"></i>Decision model</span>
+      <span><i class="dot rerank"></i>Dedicated reranker</span>
+    </div>
+  </div>
+  <div
+    class="frame"
+    role="img"
+    aria-label={`Scatter chart of ${ARMS.length} models: ranking quality against cost per 1,000 queries. Four decision models, costing nothing to $0.109, sit level with mongodb/rerank-3 at $0.194. bge-reranker-base falls below using no reranker at all.`}
+  >
+    <div class="plot">
+      {
+        Y_TICKS.map((tick) => (
+          <div class="gl" style={`bottom:${y(tick)}%`}>
+            <span>{tick}%</span>
+          </div>
+        ))
+      }
+      <div class="base" style={`bottom:${y(BASELINE.ndcg).toFixed(2)}%`}>
+        <span>No reranker, {BASELINE.ndcg}%</span>
+      </div>
+      {
+        X_TICKS.map((tick) => (
+          <span class="xt" style={`left:${x(tick.cost).toFixed(2)}%`}>
+            {tick.text}
+          </span>
+        ))
+      }
+      {
+        ARMS.map((arm) => (
+          <span class="pt" style={at(arm)}>
+            <i class:list={['dot', arm.kind]} />
+            {arm.label && <b class:list={[arm.label.side, arm.label.minor && 'minor']}>{arm.label.text}</b>}
+            <span class:list={['tip', x(arm.cost) < 35 && 'start', x(arm.cost) > 65 && 'end']}>
+              <strong>{arm.model}</strong>
+              {arm.ndcg.toFixed(2)}%, {money(arm.cost)}
+            </span>
+          </span>
+        ))
+      }
+    </div>
+    <div class="xtitle">Cost per 1,000 queries, US$ (log scale)</div>
+  </div>
+  <figcaption><slot /></figcaption>
+</figure>
+
+<style>
+  .rcc {
+    margin: 0;
+    font-family: var(--font-sans);
+    font-size: 0.75rem;
+    line-height: 1.4;
+    color: var(--muted);
+  }
+
+  .top {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 6px 20px;
+  }
+
+  .key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+  }
+
+  .key span {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .dot {
+    display: block;
+    flex: none;
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    box-shadow: 0 0 0 2px var(--paper);
+  }
+
+  .dot.decision {
+    background: var(--coral);
+  }
+
+  /* Hollow as well as neutral, so the two kinds never differ by colour alone. */
+  .dot.rerank {
+    background: var(--paper);
+    border: 2.5px solid var(--ink);
+  }
+
+  .plot {
+    position: relative;
+    height: 320px;
+    margin: 14px 0 0 38px;
+  }
+
+  .gl,
+  .base {
+    position: absolute;
+    inset-inline: 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .gl span {
+    position: absolute;
+    right: calc(100% + 8px);
+    top: -0.7em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .base {
+    border-top: 1.5px dashed var(--muted);
+  }
+
+  .base span {
+    position: absolute;
+    left: 0;
+    bottom: 4px;
+  }
+
+  .xt {
+    position: absolute;
+    top: calc(100% + 8px);
+    transform: translateX(-50%);
+    white-space: nowrap;
+  }
+
+  .xtitle {
+    margin: 34px 0 0 38px;
+  }
+
+  .pt {
+    position: absolute;
+    width: 0;
+    height: 0;
+  }
+
+  .pt:hover {
+    z-index: 2;
+  }
+
+  .pt .dot {
+    position: absolute;
+    translate: -50% -50%;
+  }
+
+  /* A hover target bigger than the dot. */
+  .pt .dot::after {
+    content: '';
+    position: absolute;
+    inset: -7px;
+    border-radius: 50%;
+  }
+
+  .pt b {
+    position: absolute;
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--ink);
+    pointer-events: none;
+  }
+
+  .pt b.right {
+    left: 12px;
+    top: -0.7em;
+  }
+
+  .pt b.above {
+    bottom: 9px;
+    translate: -50% 0;
+  }
+
+  .pt b.below {
+    top: 9px;
+    translate: -50% 0;
+  }
+
+  /* For a dot near the right edge: the label ends under it instead of centring. */
+  .pt b.below-end {
+    top: 9px;
+    right: -8px;
+  }
+
+  .tip {
+    position: absolute;
+    bottom: 14px;
+    left: 0;
+    translate: -50% 0;
+    display: none;
+    padding: 8px 11px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--body2);
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  .tip strong {
+    display: block;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .tip.start {
+    left: -8px;
+    translate: none;
+  }
+
+  .tip.end {
+    left: auto;
+    right: -8px;
+    translate: none;
+  }
+
+  .pt .dot:hover ~ .tip {
+    display: block;
+  }
+
+  figcaption {
+    margin-top: 16px;
+    font-family: var(--font-serif);
+    font-size: 0.875rem;
+    line-height: 1.55;
+    color: var(--muted);
+  }
+
+  figcaption:empty {
+    display: none;
+  }
+
+  /* MDX wraps the caption in a paragraph, which would take the article's body size. */
+  figcaption :global(p) {
+    margin: 0;
+    font: inherit;
+    color: inherit;
+  }
+
+  :global(.art-prose) .rcc {
+    margin: 38px 0 44px;
+  }
+
+  @media (max-width: 560px) {
+    .plot {
+      height: 290px;
+    }
+
+    .pt b.minor {
+      display: none;
+    }
+  }
+</style>

@@ -94,6 +94,20 @@ const dialogId = `diagram-dialog-${name}`;
     height: auto;
   }
 
+  /* Mermaid sized each label's box for its own font; the article's paragraph styles
+     would redraw the text in the serif, wider and taller than the box. */
+  .diagram-svg :global(foreignObject p),
+  .diagram-dialog-svg :global(foreignObject p) {
+    font: inherit;
+    color: inherit;
+  }
+
+  /* A system font a little wider than the one it was measured with still shows whole. */
+  .diagram-svg :global(foreignObject),
+  .diagram-dialog-svg :global(foreignObject) {
+    overflow: visible;
+  }
+
   .diagram-hint {
     position: absolute;
     top: 0.5rem;
