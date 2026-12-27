@@ -28,7 +28,7 @@
     "prettier": "^3.2.5",
     "prettier-plugin-astro": "^0.14.0",
     "prettier-plugin-tailwindcss": "^0.6.0",
-    "satori": "^0.26.0",
+    "satori": "^0.33.0",
     "satori-html": "^0.3.2",
     "turbo": "^2.0.0",
     "wrangler": "^4.87.0"
