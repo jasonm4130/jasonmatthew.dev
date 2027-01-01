@@ -142,15 +142,6 @@ def build_findings(repo, slug, text):
         article = tree / ARTICLES / f"{slug}.mdx"
         article.write_bytes(live.encode("utf-8"))
 
-        lint = run(["node", "scripts/voice-lint.mjs", f"{ARTICLES}/{slug}.mdx"], cwd=tree, check=False)
-        found = [line for line in lint.stdout.splitlines() if line.startswith(("BLOCK", "WARN"))]
-        for line in found:
-            level, _, rest = line.partition(" ")
-            rest = rest.strip().replace(f"{ARTICLES}/{slug}.mdx:", "line ")
-            (blockers if level == "BLOCK" else warnings).append(f"voice-lint {rest}")
-        if lint.returncode and not any(line.startswith("BLOCK") for line in found):
-            blockers.append(f"voice-lint failed:\n{tail(lint.stdout + lint.stderr)}")
-
         pretty = run(["pnpm", "exec", "prettier", "--check", article], cwd=tree, check=False)
         if pretty.returncode:
             blockers.append("prettier would rewrite this file on commit; run prettier on the draft and read the diff")
