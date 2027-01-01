@@ -66,6 +66,7 @@ def env(tmp_path, monkeypatch):
     config = tmp_path / "gitconfig"
     config.write_text("[user]\nname=t\nemail=t@example.invalid\n[init]\ndefaultBranch=main\n[commit]\ngpgsign=false\n")
     for key, value in {
+        "HOME": str(tmp_path),
         "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "FAKE_STATE": str(state),
         "GIT_CONFIG_GLOBAL": str(config), "GIT_CONFIG_NOSYSTEM": "1",
         "POST_DRAFTS": str(drafts), "POST_WORKTREES": str(tmp_path / "trees"),
@@ -171,6 +172,8 @@ def test_check_always_removes_its_worktree(env, failing):
     assert post(env, "check", "fresh") == (1 if failing else 0)
     assert snapshot(env) == before
     assert not list((env.root / "tmp").iterdir())
+    if failing is None:
+        assert "voice-lint" not in (env.state / "calls").read_text()
 
 
 def test_check_blocks_draft_notes(env, capsys):
