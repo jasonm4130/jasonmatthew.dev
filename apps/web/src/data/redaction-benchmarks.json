@@ -1,0 +1,206 @@
+{
+  "metadata": {
+    "note": "Verified benchmark figures for blog-draft. Target jasonmatthew.dev path: apps/web/src/data/redaction-benchmarks.ts (or .json) with a table-parity test matching apps/web/test/reranker-chart.test.ts.",
+    "threeWaySeparation": [
+      "Track 1: Production Ettin-32M (weight-only int8 + fp32 compute in pure-Rust tract-onnx 0.23, Arm vs x86 i5-11500T)",
+      "Track 2: Track B Ettin-17M-span v2 (dynamic INT8 ONNX in ONNX Runtime on Apple M5 Max vs <2 MB scratch byte taggers on test-short-v1 & test-short-v2-unseen)",
+      "Track 3: Track A Ettin-17M-cls (SequenceClassification candidate unmasking vs <1 MB .slrm v1 lr-hash -> Char-CNN cascade on E3)"
+    ]
+  },
+  "trackBShortSpan": {
+    "environment": "Apple M5 Max (darwin-arm64), PyTorch MPS training, single-thread CPU ONNX Runtime",
+    "metric": "Short-secret span recall (%) on <32-char secrets",
+    "models": [
+      {
+        "model": "Ettin-17M-span v2 (INT8 ONNX, @0.70)",
+        "shortLabel": "Ettin-17M-span v2 (INT8)",
+        "kind": "pretrained",
+        "size": "16.86M params (17.18 MB)",
+        "latency256Ms": 8.86,
+        "peakRssMb": 103.0,
+        "sameGenUnseenRecall": 100.0,
+        "foreignRecall": 99.95,
+        "foreignUnseenRecall": 100.0,
+        "foreignExactMatch": 97.25,
+        "foreignBenignFp": 0.7
+      },
+      {
+        "model": "Char-BiGRU-Span (scratch byte BIO, @0.50)",
+        "shortLabel": "Char-BiGRU-Span (0.82 MB)",
+        "kind": "scratch",
+        "size": "205.2k params (0.82 MB fp32)",
+        "latency256Ms": null,
+        "peakRssMb": null,
+        "sameGenUnseenRecall": 86.15,
+        "foreignRecall": 63.35,
+        "foreignUnseenRecall": 77.7,
+        "foreignExactMatch": 54.15,
+        "foreignBenignFp": 0.0
+      },
+      {
+        "model": "Char-TCN-Span (scratch byte BIO, @0.50)",
+        "shortLabel": "Char-TCN-Span (1.22 MB)",
+        "kind": "scratch",
+        "size": "302.1k params (1.22 MB fp32)",
+        "latency256Ms": null,
+        "peakRssMb": null,
+        "sameGenUnseenRecall": 95.25,
+        "foreignRecall": 40.65,
+        "foreignUnseenRecall": 51.2,
+        "foreignExactMatch": 32.65,
+        "foreignBenignFp": 0.2
+      },
+      {
+        "model": "Rules + L5 baseline",
+        "shortLabel": "Rules + L5 baseline",
+        "kind": "baseline",
+        "size": "regex / rules",
+        "latency256Ms": null,
+        "peakRssMb": null,
+        "sameGenUnseenRecall": null,
+        "foreignRecall": 18.95,
+        "foreignUnseenRecall": 23.6,
+        "foreignExactMatch": null,
+        "foreignBenignFp": 3.25
+      }
+    ],
+    "fp32Reference": {
+      "model": "Ettin-17M-span v2 (PyTorch fp32, @0.70)",
+      "foreignRecall": 99.9,
+      "foreignUnseenRecall": 99.9,
+      "foreignExactMatch": 97.1,
+      "foreignBenignFp": 0.25,
+      "onnxFp32SizeMb": 67.64,
+      "onnxFp32Latency256Ms": 8.11,
+      "onnxFp32PeakRssMb": 234.8
+    }
+  },
+  "trackACandidateUnmasking": {
+    "dataset": "Frozen redaction-eval/v1 E3 (11,866 docs: 5,866 pos / 6,000 neg), trained on synthetic gen4_v3 (144.0k train)",
+    "models": [
+      {
+        "model": "Ettin-17M-cls",
+        "size": "17M params",
+        "sameGenPrAuc": 1.0,
+        "e3PrAuc": 0.7244,
+        "e3RecallAt995": 73.25,
+        "e3MissesAt995": 1569,
+        "e3FpLiftAt995": 67.3
+      },
+      {
+        "model": "Char-CNN (fp32)",
+        "size": "59.7k params (233.3 KiB)",
+        "sameGenPrAuc": null,
+        "e3PrAuc": 0.7555,
+        "e3RecallAt995": 96.4,
+        "e3MissesAt995": 211,
+        "e3FpLiftAt995": 28.8
+      },
+      {
+        "model": "lr-hash (int16)",
+        "size": "262,144 buckets (512 KiB)",
+        "sameGenPrAuc": null,
+        "e3PrAuc": 0.751,
+        "e3RecallAt995": 80.8,
+        "e3MissesAt995": 1126,
+        "e3FpLiftAt995": 53.7
+      },
+      {
+        "model": "lr-hash -> Char-CNN (.slrm v1)",
+        "size": "765,239 B (747.3 KiB)",
+        "sameGenPrAuc": null,
+        "e3PrAuc": null,
+        "e3RecallAt995": 98.45,
+        "e3MissesAt995": 91,
+        "e3FpLiftAt995": 23.3
+      }
+    ]
+  },
+  "productionEttin32m": {
+    "detectionBuild4": {
+      "passagesTotal": 15812,
+      "secretPassages": 761,
+      "secretSpans": 829,
+      "placeholderTwins": 406,
+      "nonTwinHarmless": 14645,
+      "arms": [
+        { "arm": "Ettin-32M + all rules", "caught": 828, "total": 829, "pct": 99.88 },
+        { "arm": "Ettin-32M + exact-format rules", "caught": 827, "total": 829, "pct": 99.76 },
+        { "arm": "Ettin-32M alone", "caught": 826, "total": 829, "pct": 99.64 },
+        { "arm": "Exact-format rules alone", "caught": 175, "total": 829, "pct": 21.11 }
+      ],
+      "harmlessFpPassages": 299,
+      "harmlessFpPct": 2.04,
+      "placeholderTwinsMasked": 5,
+      "placeholderTwinsMaskedPct": 1.23
+    },
+    "sealedBuild16CandidateNotFrozen": {
+      "status": "CANDIDATE, NOT FROZEN",
+      "passagesTotal": 16462,
+      "secretPassages": 733,
+      "secretSpans": 860,
+      "harmlessPassages": 15729,
+      "caughtWithExactRules": 856,
+      "caughtWithExactRulesPct": 99.53,
+      "exactRulesAlone": 195,
+      "exactRulesAlonePct": 22.67,
+      "harmlessFpPassages": 246,
+      "harmlessFpPct": 1.56
+    },
+    "crossArchParity": {
+      "scope": "1,020 near-cutoff windows (219,812 tokens), Apple Silicon Arm vs x86 i5-11500T in pure-Rust tract-onnx",
+      "arms": [
+        {
+          "mode": "Weight-only int8 + fp32 compute",
+          "shortLabel": "Weight-only int8 + fp32 compute",
+          "kind": "shipped",
+          "medianDiff": 1.1e-12,
+          "p999Diff": 4.1e-6,
+          "maxDiff": 8.52e-6,
+          "flips005": 0,
+          "flips02": 0,
+          "flips03": 0
+        },
+        {
+          "mode": "Full int8 matmul (DynamicQuantizeLinear + MatMulInteger)",
+          "shortLabel": "Full int8 matmul",
+          "kind": "rejected",
+          "medianDiff": 5.0e-8,
+          "p999Diff": 0.25,
+          "maxDiff": 0.41,
+          "flips005": 1894,
+          "flips02": 2395,
+          "flips03": 2330
+        }
+      ],
+      "broadChecks": {
+        "tokens261kMaxDiff": 6.5e-6,
+        "ciFixtureTexts": 2000,
+        "ciFixtureMaxDiff": 1.04e-5,
+        "ciFixtureTolerance": 1e-4,
+        "ciFixtureMaskDiffs": 0
+      }
+    },
+    "tractSpeedups": {
+      "pass1": {
+        "status": "merged on main",
+        "tokens205BeforeMs": 182,
+        "tokens205AfterMs": 121,
+        "tokens205Speedup": "1.5x",
+        "tokens512BeforeMs": 490,
+        "tokens512AfterMs": 380,
+        "tokens512Speedup": "1.3x"
+      },
+      "pass2": {
+        "status": "unmerged branch (perf/redaction-model-full)",
+        "additionalSpeedup": "1.3x",
+        "totalSpeedup140to200Tok": "2.0x",
+        "totalSpeedup512Tok": "1.7x",
+        "maskDiffsTestRows": 0,
+        "testRows": 15812,
+        "maskDiffsDevRows": 0,
+        "devRows": 6509
+      }
+    }
+  }
+}
