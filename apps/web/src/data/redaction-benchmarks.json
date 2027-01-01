@@ -192,7 +192,7 @@
         "tokens512Speedup": "1.3x"
       },
       "pass2": {
-        "status": "unmerged branch (perf/redaction-model-full)",
+        "status": "merged on main (redaction-model-30)",
         "additionalSpeedup": "1.3x",
         "totalSpeedup140to200Tok": "2.0x",
         "totalSpeedup512Tok": "1.7x",

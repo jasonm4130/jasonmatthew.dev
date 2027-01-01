@@ -23,7 +23,7 @@ Exact prefix regexes catch vendor-formatted keys reliably. Yet across 15,812 tra
 
 The traditional patch for regex blind spots stacks Shannon entropy, variable-name heuristics (`token`, `secret`, `auth`), and a small downstream filter. Inside a Rust transcript shipper, it failed in both directions. On `build-4`, the entropy scanner fired false positives on **4,316 of 15,051 (`28.7%`)** benign passages. Name-guessing rules still missed secrets inside tool output and escaped JSON.
 
-Replacing those heuristic layers with a distilled 32M-parameter token classifier (`Ettin-32M`, `redaction-model-28` and `29`) running inside pure-Rust `tract-onnx` reversed the numbers. The model alone caught **826 of 829 (`99.64%`)** secrets. Paired with exact-format rules, it caught **827 of 829 (`99.76%`)** at **299 of 14,645 (`2.04%`)** passage-level harmless false positives.
+Replacing those heuristic layers with a distilled 32M-parameter token classifier (`Ettin-32M`, `redaction-model-28` through `30`) running inside pure-Rust `tract-onnx` reversed the numbers. The model alone caught **826 of 829 (`99.64%`)** secrets. Paired with exact-format rules, it caught **827 of 829 (`99.76%`)** at **299 of 14,645 (`2.04%`)** passage-level harmless false positives.
 
 Getting there on CPU without breaking Arm-to-x86 parity came down to three choices: using pretrained weights instead of sub-2 MB scratch models, storing weights in `int8` while computing in `fp32`, and rewriting the ONNX graph around `tract`'s symbolic planner.
 
@@ -113,22 +113,22 @@ Full 8-bit matrix multiplies (`DynamicQuantizeLinear` + `MatMulInteger`) break t
 
 Full `int8` matmuls drifted up to **0.410**, flipping **1,894 tokens at `0.05`**, **2,395 at `0.2`**, and **2,330 at `0.3`**. Quantising linear weights (`>= 4,096` elements) per-row to `int8` behind `DequantizeLinear` while keeping compute in `fp32` capped drift at **8.52e-6** (`1.1e-12` median, **0 flips**). Broader checks matched: **6.5e-6** max diff across `261,909` tokens, and **1.04e-5** max diff with **0 mask diffs** across the `2,000`-text CI fixture (`1e-4` tolerance).
 
-Weight-only `int8` also avoids a speed trap. On Apple M5 Max in Track B (`17.18 MB` dynamic `INT8` vs `67.64 MB` `fp32`), dynamic `INT8` cut disk size 3.9x and peak RSS 2.3x (`234.8 MB -> 103.0 MB`). Batch-1 latency was still slower (`8.86 ms` vs `8.11 ms` p50 at 256 tokens) from activation quantisation overhead. Weight-only `int8` keeps the compact binary (`32.69 MB` in `redaction-model-28`, `33.44 MB` in `redaction-model-29`, `3.58 MB` `tokenizer.json`) without activation drift.
+Weight-only `int8` also avoids a speed trap. On Apple M5 Max in Track B (`17.18 MB` dynamic `INT8` vs `67.64 MB` `fp32`), dynamic `INT8` cut disk size 3.9x and peak RSS 2.3x (`234.8 MB -> 103.0 MB`). Batch-1 latency was still slower (`8.86 ms` vs `8.11 ms` p50 at 256 tokens) from activation quantisation overhead. Weight-only `int8` keeps the compact binary (`32.69 MB` in `redaction-model-28`, `33.44 MB` in `redaction-model-29`, `33.96 MB` in `redaction-model-30`, `3.58 MB` `tokenizer.json`) without activation drift.
 
-## Making pure-Rust tract-onnx 1.3x–1.5x faster on main (up to 2.0x with Pass 2) without changing a mask
+## Making pure-Rust tract-onnx 1.7x–2.0x faster without changing a mask
 
 Pure-Rust `tract-onnx 0.23` avoids C++ FFI packaging across macOS and Linux. But PyTorch's `ModernBertForTokenClassification` export (`10` layers, `6` heads, width `384`, FFN `576`, local window `64` each side, global every `3` layers) leaves substantial latency on the table. Two graph-rewrite passes cut single-threaded x86 CPU time with **0 mask differences across 15,812 test rows and 6,509 dev rows** (`1.8e-5` max diff over `1.1M` tokens).
 
-**Pass 1 (`main`, `redaction-model-29`, `MOST_TOKENS = 2048`):** We gather `int8` embedding rows and scales before casting or dequantising. This avoids dequantising the whole `50,368 × 384` vocabulary table per window. We also drop all-zero attention masks on global layers (`k % 3 == 0`), remove all-masked-row guards, and fold `head_dim**-0.25` into precomputed rotary `cos`/`sin` tables. Single-threaded x86 CPU latency fell from **182 ms to 121 ms (`~1.5x`) at 205 tokens** and **490 ms to 380 ms (`~1.3x`) at 512 tokens** (`33,437,639` B ONNX).
+**Pass 1 (`redaction-model-29`, `MOST_TOKENS = 2048`):** We gather `int8` embedding rows and scales before casting or dequantising. This avoids dequantising the whole `50,368 × 384` vocabulary table per window. We also drop all-zero attention masks on global layers (`k % 3 == 0`), remove all-masked-row guards, and fold `head_dim**-0.25` into precomputed rotary `cos`/`sin` tables. Single-threaded x86 CPU latency fell from **182 ms to 121 ms (`~1.5x`) at 205 tokens** and **490 ms to 380 ms (`~1.3x`) at 512 tokens** (`33,437,639` B ONNX).
 
-**Pass 2 (unmerged branch `perf/redaction-model-full`):** We added `model.symbols.add_assertion("tokens >= 3")` in Rust, clamped rotary tables to `MOST_TOKENS = 512`, applied RoPE across the unsplit `384` width (`axis=2`) before the head split, and materialised per-head local masks with `Concat`. These changes gained **~1.3x again**, for **~2.0x total at 140–200 tokens** and **~1.7x total at 512 tokens**, with `0` mask diffs over `15,812` test and `6,509` dev rows.
+**Pass 2 (`main`, `redaction-model-30`):** We added `model.symbols.add_assertion("tokens >= 3")` in Rust, clamped rotary tables to `MOST_TOKENS = 512`, applied RoPE across the unsplit `384` width (`axis=2`) before the head split, and materialised per-head local masks with `Concat`. These changes gained **~1.3x again**, for **~2.0x total at 140–200 tokens** and **~1.7x total at 512 tokens**, with `0` mask diffs over `15,812` test and `6,509` dev rows.
 
-```rust title="crates/redact-model/src/model.rs (Pass 2 unmerged pattern)" {4-10,20-29}
+```rust title="crates/redact-model/src/model.rs" {4-10,25-28,43-46}
 fn plan(onnx: &[u8]) -> TractResult<Arc<TypedRunnableModel>> {
     let mut model = tract_onnx::onnx().model_for_read(&mut &*onnx)?;
     let tokens = model.symbols.sym("tokens").to_dim();
-    // Every window is `[CLS]` + >= 1 body token + `[SEP]`, so `tokens >= 3` holds.
-    // Without that lower bound, tract falls back to scalar element-wise Add/Mul.
+    // A window has its two ends and at least one token between them (`windows::cut`).
+    // Without knowing that, tract adds and multiplies one number at a time.
     model.symbols.add_assertion("tokens >= 3")?;
     for input in 0..2 {
         let fact = InferenceFact::dt_shape(i64::datum_type(), tvec!(1.to_dim(), tokens.clone()));
@@ -137,22 +137,51 @@ fn plan(onnx: &[u8]) -> TractResult<Arc<TypedRunnableModel>> {
     model.into_optimized()?.into_runnable()
 }
 
-// Inside score(&self, ids: &[u32]): `input` wraps `ids` with [CLS] and [SEP].
-let shape = (1, input.len());
-let mask = tract_ndarray::Array2::<i64>::ones(shape);
-let input = tract_ndarray::Array2::from_shape_vec(shape, input).map_err(|e| e.to_string())?;
-let out = self
-    .plan
-    .run(tvec!(Tensor::from(input).into(), Tensor::from(mask).into()))
-    .map_err(|e| format!("{e:#}"))?;
-let out = out[0].to_plain_array_view::<f32>().map_err(|e| format!("{e:#}"))?;
-let out: Vec<f32> = out.iter().copied().collect();
-let (pairs, _) = out.as_chunks::<2>();
-let scores: Vec<f32> = pairs
-    .iter()
-    .map(|[clean, secret]| 1.0 / (1.0 + (clean - secret).exp()))
-    .collect();
-Ok(scores[1..=ids.len()].to_vec())
+fn score_input(
+    plan: &Arc<TypedRunnableModel>,
+    input: Vec<i64>,
+    body_len: usize,
+) -> Result<Vec<f32>, String> {
+    let shape = (1, input.len());
+    let mask = tract_ndarray::Array2::<i64>::ones(shape);
+    let input = tract_ndarray::Array2::from_shape_vec(shape, input).map_err(|e| e.to_string())?;
+    let out = plan
+        .run(tvec!(Tensor::from(input).into(), Tensor::from(mask).into()))
+        .map_err(|e| format!("{e:#}"))?;
+    let out = out[0]
+        .to_plain_array_view::<f32>()
+        .map_err(|e| format!("{e:#}"))?;
+    scores_from_output(&out, body_len)
+}
+
+fn scores_from_output(
+    out: &tract_ndarray::ArrayViewD<'_, f32>,
+    body_len: usize,
+) -> Result<Vec<f32>, String> {
+    if out.shape() != [1, body_len + 2, 2] {
+        return Err("its scores are not two finite numbers per token".into());
+    }
+    let mut scores = Vec::with_capacity(body_len);
+    if let Some(slice) = out.as_slice() {
+        if slice.iter().any(|x| !x.is_finite()) {
+            return Err("its scores are not two finite numbers per token".into());
+        }
+        let (pairs, _) = slice.as_chunks::<2>();
+        for &[clean, secret] in &pairs[1..=body_len] {
+            scores.push(1.0 / (1.0 + (clean - secret).exp()));
+        }
+    } else {
+        if out.iter().any(|x| !x.is_finite()) {
+            return Err("its scores are not two finite numbers per token".into());
+        }
+        for t in 1..=body_len {
+            let clean = out[[0, t, 0]];
+            let secret = out[[0, t, 1]];
+            scores.push(1.0 / (1.0 + (clean - secret).exp()));
+        }
+    }
+    Ok(scores)
+}
 ```
 
 ## Practical decision rule
