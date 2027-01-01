@@ -1,0 +1,426 @@
+---
+import benchmarks from '../../data/redaction-benchmarks.json';
+
+const PARITY = benchmarks.productionEttin32m.crossArchParity;
+const LOG_MIN = -12;
+const LOG_MAX = 0;
+const TICKS = [
+  { exp: -12, label: '1e-12' },
+  { exp: -9, label: '1e-9' },
+  { exp: -6, label: '1e-6' },
+  { exp: -3, label: '1e-3' },
+  { exp: 0, label: '1' },
+];
+const CI_TOLERANCE = benchmarks.productionEttin32m.crossArchParity.broadChecks.ciFixtureTolerance;
+
+const xLog = (val: number) => ((Math.log10(val) - LOG_MIN) / (LOG_MAX - LOG_MIN)) * 100;
+const fmtSci = (val: number) => (val >= 0.01 ? val.toFixed(2) : val.toExponential(2).replace('e-0', 'e-'));
+---
+
+<figure class="axp not-prose">
+  <div class="top">
+    <div class="ytitle">Arm vs x86 score drift in tract-onnx (219,812 tokens, log scale)</div>
+    <div class="key">
+      <span><i class="mk shipped"></i>Weight-only int8 + fp32 compute</span>
+      <span><i class="mk rejected"></i>Full int8 matmul</span>
+    </div>
+  </div>
+  <div class="subkey">
+    <span><i class="sym med"></i>Median</span>
+    <span><i class="sym p999"></i>p99.9</span>
+    <span><i class="sym max"></i>Max</span>
+    <span class="tol-key"><i class="sym tol"></i>CI tolerance (1e-4)</span>
+  </div>
+
+  <div
+    class="frame"
+    role="img"
+    aria-label="Log-scale comparison of Arm Apple Silicon versus x86 i5-11500T score differences across 1,020 near-cutoff windows (219,812 tokens) in tract-onnx. Weight-only int8 with fp32 compute stays at 1.1e-12 median, 4.1e-6 p99.9, and 8.52e-6 max, with 0 token flips at 0.05, 0.2, or 0.3. Full int8 matmul reaches 5.0e-8 median, 0.25 p99.9, and 0.41 max, flipping 1,894 tokens at 0.05, 2,395 at 0.2, and 2,330 at 0.3."
+  >
+    <div class="rows">
+      {
+        PARITY.arms.map((arm) => {
+          const medX = xLog(arm.medianDiff);
+          const p999X = xLog(arm.p999Diff);
+          const maxX = xLog(arm.maxDiff);
+          return (
+            <div class="row">
+              <div class="meta">
+                <span class:list={['name', arm.kind]}>{arm.shortLabel}</span>
+                <span class="flips">
+                  Flips (0.05 / 0.2 / 0.3):{' '}
+                  <strong>
+                    {arm.flips005.toLocaleString()} / {arm.flips02.toLocaleString()} / {arm.flips03.toLocaleString()}
+                  </strong>
+                </span>
+              </div>
+              <div class="track">
+                {TICKS.map((tick) => (
+                  <div class="grid" style={`left:${((tick.exp - LOG_MIN) / (LOG_MAX - LOG_MIN)) * 100}%`} />
+                ))}
+                <div class="tol-line" style={`left:${xLog(CI_TOLERANCE).toFixed(2)}%`} />
+                <div
+                  class:list={['range', arm.kind]}
+                  style={`left:${medX.toFixed(2)}%;width:${(maxX - medX).toFixed(2)}%`}
+                />
+
+                <span class="pt" style={`left:${medX.toFixed(2)}%`}>
+                  <i class:list={['dot med', arm.kind]} />
+                  <b class:list={['lbl above', medX < 12 && 'start']}>med {fmtSci(arm.medianDiff)}</b>
+                </span>
+
+                <span class="pt" style={`left:${p999X.toFixed(2)}%`}>
+                  <i class:list={['dot p999', arm.kind]} />
+                  <b class:list={['lbl below', p999X > 84 && 'end']}>p99.9 {fmtSci(arm.p999Diff)}</b>
+                </span>
+
+                <span class="pt" style={`left:${maxX.toFixed(2)}%`}>
+                  <i class:list={['dot max', arm.kind]} />
+                  <b class:list={['lbl above', maxX > 84 && 'end']}>max {fmtSci(arm.maxDiff)}</b>
+                </span>
+              </div>
+            </div>
+          );
+        })
+      }
+      <div class="axis">
+        <div class="axis-spacer"></div>
+        <div class="axis-ticks">
+          {
+            TICKS.map((tick, idx) => (
+              <span
+                class:list={['xt', idx === 0 && 'first', idx === TICKS.length - 1 && 'last']}
+                style={`left:${((tick.exp - LOG_MIN) / (LOG_MAX - LOG_MIN)) * 100}%`}
+              >
+                {tick.label}
+              </span>
+            ))
+          }
+        </div>
+      </div>
+    </div>
+    <div class="xtitle">Absolute token-score difference |Arm - x86| (log10 scale)</div>
+  </div>
+  <figcaption><slot /></figcaption>
+</figure>
+
+<style>
+  .axp {
+    margin: 0;
+    font-family: var(--font-sans);
+    font-size: 0.75rem;
+    line-height: 1.4;
+    color: var(--muted);
+  }
+
+  .top {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 6px 20px;
+  }
+
+  .ytitle {
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .key,
+  .subkey {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+  }
+
+  .subkey {
+    margin-top: 6px;
+    font-size: 0.72rem;
+  }
+
+  .key span,
+  .subkey span {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .mk,
+  .sym {
+    display: inline-block;
+    flex: none;
+  }
+
+  .mk.shipped {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--coral);
+  }
+
+  .mk.rejected {
+    width: 10px;
+    height: 10px;
+    border: 2px solid var(--ink);
+    background: var(--paper);
+  }
+
+  .sym.med {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    border: 2px solid var(--ink);
+    background: var(--paper);
+  }
+
+  .sym.p999 {
+    width: 8px;
+    height: 8px;
+    transform: rotate(45deg);
+    background: var(--muted);
+  }
+
+  .sym.max {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--ink);
+  }
+
+  .sym.tol {
+    width: 12px;
+    height: 0;
+    border-top: 1.5px dashed var(--muted);
+  }
+
+  .frame {
+    margin-top: 14px;
+  }
+
+  .rows {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: minmax(185px, 225px) 1fr;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .meta {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .name {
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .name.shipped {
+    color: var(--coral);
+  }
+
+  .flips {
+    font-size: 0.69rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+  }
+
+  .flips strong {
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .track {
+    position: relative;
+    height: 44px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .grid {
+    position: absolute;
+    top: 4px;
+    bottom: 0;
+    width: 0;
+    border-left: 1px solid var(--border);
+  }
+
+  .tol-line {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 0;
+    border-left: 1.5px dashed var(--muted);
+  }
+
+  .range {
+    position: absolute;
+    top: 50%;
+    height: 2px;
+    transform: translateY(-50%);
+    background: var(--ink);
+    opacity: 0.45;
+  }
+
+  .range.shipped {
+    background: var(--coral);
+    opacity: 0.9;
+  }
+
+  .pt {
+    position: absolute;
+    top: 50%;
+    width: 0;
+    height: 0;
+  }
+
+  .dot {
+    position: absolute;
+    translate: -50% -50%;
+    width: 10px;
+    height: 10px;
+    box-shadow: 0 0 0 2px var(--paper);
+  }
+
+  .dot.shipped {
+    border-radius: 50%;
+    border-color: var(--coral);
+  }
+
+  .dot.rejected {
+    border-color: var(--ink);
+  }
+
+  .dot.med {
+    background: var(--paper);
+    border: 2px solid var(--ink);
+  }
+
+  .dot.med.shipped {
+    border-color: var(--coral);
+  }
+
+  .dot.p999 {
+    width: 8px;
+    height: 8px;
+    transform: rotate(45deg);
+    background: var(--ink);
+  }
+
+  .dot.p999.shipped {
+    background: var(--coral);
+  }
+
+  .dot.max {
+    background: var(--ink);
+  }
+
+  .dot.max.shipped {
+    background: var(--coral);
+  }
+
+  .lbl {
+    position: absolute;
+    left: 0;
+    translate: -50% 0;
+    font-size: 0.69rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    color: var(--ink);
+  }
+
+  .lbl.above {
+    bottom: 9px;
+  }
+
+  .lbl.below {
+    top: 9px;
+  }
+
+  .lbl.start {
+    translate: 0 0;
+  }
+
+  .lbl.end {
+    left: auto;
+    right: 0;
+    translate: 0 0;
+  }
+
+  .axis {
+    display: grid;
+    grid-template-columns: minmax(185px, 225px) 1fr;
+    gap: 16px;
+    margin-top: -8px;
+  }
+
+  .axis-ticks {
+    position: relative;
+    height: 18px;
+  }
+
+  .xt {
+    position: absolute;
+    top: 0;
+    transform: translateX(-50%);
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+  }
+
+  .xt.first {
+    transform: none;
+  }
+
+  .xt.last {
+    transform: translateX(-100%);
+  }
+
+  .xtitle {
+    margin-top: 8px;
+    text-align: right;
+    color: var(--muted);
+  }
+
+  figcaption {
+    margin-top: 16px;
+    font-family: var(--font-serif);
+    font-size: 0.875rem;
+    line-height: 1.55;
+    color: var(--muted);
+  }
+
+  figcaption:empty {
+    display: none;
+  }
+
+  figcaption :global(p) {
+    margin: 0;
+    font: inherit;
+    color: inherit;
+  }
+
+  :global(.art-prose) .axp {
+    margin: 38px 0 44px;
+  }
+
+  @media (max-width: 600px) {
+    .row,
+    .axis {
+      grid-template-columns: 1fr;
+      gap: 6px;
+    }
+
+    .axis-spacer {
+      display: none;
+    }
+
+    .xtitle {
+      text-align: left;
+    }
+  }
+</style>

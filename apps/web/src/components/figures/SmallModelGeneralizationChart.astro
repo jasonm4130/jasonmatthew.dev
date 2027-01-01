@@ -1,0 +1,362 @@
+---
+import benchmarks from '../../data/redaction-benchmarks.json';
+
+const MODELS = benchmarks.trackBShortSpan.models;
+const TICKS = [0, 25, 50, 75, 100];
+const x = (pct: number) => `${pct.toFixed(2)}%`;
+---
+
+<figure class="smg not-prose">
+  <div class="top">
+    <div class="ytitle">Short-secret span recall (&lt;32-char secrets, 1-thread CPU)</div>
+    <div class="key">
+      <span><i class="mk pretrained"></i>Pretrained (17M INT8)</span>
+      <span><i class="mk scratch"></i>Scratch byte tagger (&lt;2 MB)</span>
+      <span><i class="mk baseline"></i>Rules baseline</span>
+    </div>
+  </div>
+  <div class="subkey">
+    <span><i class="pt-sample hollow"></i>Same-generator unseen (<code>test-short-v2-unseen</code>)</span>
+    <span><i class="pt-sample solid"></i>Foreign generator (<code>test-short-v1</code>)</span>
+  </div>
+
+  <div
+    class="frame"
+    role="img"
+    aria-label="Horizontal comparison chart of short-secret span recall for secrets under 32 characters. Ettin-17M-span v2 INT8 holds 100.00% recall on same-generator unseen templates and 99.95% on the foreign test-short-v1 suite. Scratch byte taggers drop sharply across generators: Char-BiGRU-Span falls from 86.15% to 63.35%, and Char-TCN-Span falls from 95.25% to 40.65%. Rules plus L5 baseline catches 18.95% on test-short-v1."
+  >
+    <div class="rows">
+      {
+        MODELS.map((row) => {
+          const same = row.sameGenUnseenRecall;
+          const foreign = row.foreignRecall;
+          const spanLeft = same !== null ? Math.min(same, foreign) : foreign;
+          const spanWidth = same !== null ? Math.abs(same - foreign) : 0;
+          return (
+            <div class="row">
+              <div class="meta">
+                <span class:list={['name', row.kind]}>{row.shortLabel}</span>
+                <span class="detail">{row.size}</span>
+              </div>
+              <div class="track">
+                {TICKS.map((tick) => (
+                  <div class="grid" style={`left:${tick}%`} />
+                ))}
+                {same !== null && (
+                  <div class:list={['connector', row.kind]} style={`left:${x(spanLeft)};width:${x(spanWidth)}`} />
+                )}
+                {same !== null && (
+                  <span class="marker-wrap same" style={`left:${x(same)}`}>
+                    <i class:list={['marker', row.kind, 'same-gen']} />
+                    <b class:list={['val above', same >= 92 && 'end']}>{same.toFixed(2)}%</b>
+                  </span>
+                )}
+                <span class="marker-wrap foreign" style={`left:${x(foreign)}`}>
+                  <i class:list={['marker', row.kind, 'foreign-gen']} />
+                  <b
+                    class:list={[
+                      'val',
+                      same !== null && Math.abs(same - foreign) < 10 ? 'below' : 'above',
+                      foreign >= 92 && 'end',
+                    ]}
+                  >
+                    {foreign.toFixed(2)}%
+                  </b>
+                </span>
+              </div>
+            </div>
+          );
+        })
+      }
+      <div class="axis">
+        <div class="axis-spacer"></div>
+        <div class="axis-ticks">
+          {
+            TICKS.map((tick) => (
+              <span class="xt" style={`left:${tick}%`}>
+                {tick}%
+              </span>
+            ))
+          }
+        </div>
+      </div>
+    </div>
+    <div class="xtitle">Span recall (%) — Track B short-secret suites only</div>
+  </div>
+  <figcaption><slot /></figcaption>
+</figure>
+
+<style>
+  .smg {
+    margin: 0;
+    font-family: var(--font-sans);
+    font-size: 0.75rem;
+    line-height: 1.4;
+    color: var(--muted);
+  }
+
+  .top {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 6px 20px;
+  }
+
+  .ytitle {
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .key,
+  .subkey {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+  }
+
+  .subkey {
+    margin-top: 6px;
+    font-size: 0.72rem;
+  }
+
+  .key span,
+  .subkey span {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .mk,
+  .pt-sample {
+    display: inline-block;
+    flex: none;
+    width: 10px;
+    height: 10px;
+  }
+
+  .mk.pretrained {
+    border-radius: 50%;
+    background: var(--coral);
+  }
+
+  .mk.scratch {
+    border: 2px solid var(--ink);
+    background: var(--paper);
+  }
+
+  .mk.baseline {
+    width: 10px;
+    height: 10px;
+    transform: rotate(45deg);
+    border: 2px solid var(--muted);
+    background: var(--paper);
+  }
+
+  .pt-sample {
+    border-radius: 50%;
+  }
+
+  .pt-sample.hollow {
+    border: 2px solid var(--ink);
+    background: var(--paper);
+  }
+
+  .pt-sample.solid {
+    background: var(--ink);
+  }
+
+  .frame {
+    margin-top: 14px;
+  }
+
+  .rows {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: minmax(175px, 215px) 1fr;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .meta {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .name {
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .name.pretrained {
+    color: var(--coral);
+  }
+
+  .detail {
+    font-size: 0.68rem;
+    color: var(--faint);
+  }
+
+  .track {
+    position: relative;
+    height: 36px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .grid {
+    position: absolute;
+    top: 4px;
+    bottom: 0;
+    width: 0;
+    border-left: 1px solid var(--border);
+  }
+
+  .connector {
+    position: absolute;
+    top: 50%;
+    height: 2px;
+    transform: translateY(-50%);
+    background: var(--ink);
+    opacity: 0.45;
+  }
+
+  .connector.pretrained {
+    background: var(--coral);
+    opacity: 0.9;
+  }
+
+  .marker-wrap {
+    position: absolute;
+    top: 50%;
+    width: 0;
+    height: 0;
+  }
+
+  .marker {
+    position: absolute;
+    translate: -50% -50%;
+    width: 11px;
+    height: 11px;
+    box-shadow: 0 0 0 2px var(--paper);
+  }
+
+  .marker.pretrained {
+    border-radius: 50%;
+  }
+
+  .marker.pretrained.foreign-gen {
+    background: var(--coral);
+  }
+
+  .marker.pretrained.same-gen {
+    background: var(--paper);
+    border: 2.5px solid var(--coral);
+  }
+
+  .marker.scratch.foreign-gen {
+    background: var(--ink);
+  }
+
+  .marker.scratch.same-gen {
+    background: var(--paper);
+    border: 2.5px solid var(--ink);
+  }
+
+  .marker.baseline {
+    transform: rotate(45deg);
+    background: var(--muted);
+  }
+
+  .val {
+    position: absolute;
+    left: 0;
+    translate: -50% 0;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    color: var(--ink);
+  }
+
+  .val.above {
+    bottom: 9px;
+  }
+
+  .val.below {
+    top: 9px;
+  }
+
+  .val.end {
+    left: auto;
+    right: 0;
+    translate: 0 0;
+  }
+
+  .axis {
+    display: grid;
+    grid-template-columns: minmax(175px, 215px) 1fr;
+    gap: 16px;
+    margin-top: -6px;
+  }
+
+  .axis-ticks {
+    position: relative;
+    height: 18px;
+  }
+
+  .xt {
+    position: absolute;
+    top: 0;
+    transform: translateX(-50%);
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+  }
+
+  .xtitle {
+    margin-top: 8px;
+    text-align: right;
+    color: var(--muted);
+  }
+
+  figcaption {
+    margin-top: 16px;
+    font-family: var(--font-serif);
+    font-size: 0.875rem;
+    line-height: 1.55;
+    color: var(--muted);
+  }
+
+  figcaption:empty {
+    display: none;
+  }
+
+  figcaption :global(p) {
+    margin: 0;
+    font: inherit;
+    color: inherit;
+  }
+
+  :global(.art-prose) .smg {
+    margin: 38px 0 44px;
+  }
+
+  @media (max-width: 600px) {
+    .row,
+    .axis {
+      grid-template-columns: 1fr;
+      gap: 6px;
+    }
+
+    .axis-spacer {
+      display: none;
+    }
+
+    .xtitle {
+      text-align: left;
+    }
+  }
+</style>

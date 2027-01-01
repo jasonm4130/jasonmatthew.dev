@@ -1,0 +1,171 @@
+---
+title: 'Context-Only Secret Redaction on CPU: Pretrained Encoders, Weight-Only Int8, and Where Small Models Hit a Wall'
+excerpt: 'Replacing heuristic name-guessing and entropy rules in a Rust transcript shipper with a distilled 32M-parameter ModernBERT caught 826 of 829 secrets alone (827 with exact-format rules) at 2.04% harmless-passage false positives. Pretrained weights held 99.95% recall on foreign short-secret templates where sub-2 MB scratch taggers fell to 40.65%-63.35%, and weight-only int8 with fp32 compute kept Arm and x86 within 1.04e-5 across 2,000 CI texts.'
+publishDate: 2027-01-01
+tags:
+  - redaction
+  - rust
+  - onnx
+  - tract
+  - cpu-inference
+  - quantization
+  - applied-ai
+draft: false
+kind: buildlog
+threads:
+  - applied-ai
+---
+
+import SmallModelGeneralizationChart from '@components/figures/SmallModelGeneralizationChart.astro';
+import ArmX86ParityChart from '@components/figures/ArmX86ParityChart.astro';
+
+Exact prefix regexes catch vendor-formatted keys reliably. Yet across 15,812 transcript passages (`829` secret spans) in `build-4`, exact-format rules alone caught just **175 of 829 (`21.11%`)**. Over three-quarters of the leaks (`78.89%`) are generic passwords, session cookies, and internal tokens. Their only signal is surrounding prose, shell syntax, or JSON structure.
+
+The traditional patch for regex blind spots stacks Shannon entropy, variable-name heuristics (`token`, `secret`, `auth`), and a small downstream filter. Inside a Rust transcript shipper, it failed in both directions. On `build-4`, the entropy scanner fired false positives on **4,316 of 15,051 (`28.7%`)** benign passages. Name-guessing rules still missed secrets inside tool output and escaped JSON.
+
+Replacing those heuristic layers with a distilled 32M-parameter token classifier (`Ettin-32M`, `redaction-model-28` and `29`) running inside pure-Rust `tract-onnx` reversed the numbers. The model alone caught **826 of 829 (`99.64%`)** secrets. Paired with exact-format rules, it caught **827 of 829 (`99.76%`)** at **299 of 14,645 (`2.04%`)** passage-level harmless false positives.
+
+Getting there on CPU without breaking Arm-to-x86 parity came down to three choices: using pretrained weights instead of sub-2 MB scratch models, storing weights in `int8` while computing in `fp32`, and rewriting the ONNX graph around `tract`'s symbolic planner.
+
+:::note[Three separate tracks]
+Three model/runtime setups appear below and are never blended on one chart or average: **(1) Production `Ettin-32M`** (`TokenClassification`, weight-only `int8` + `fp32` compute in `tract-onnx 0.23` on Arm and x86 `i5-11500T`), **(2) Track B `Ettin-17M-span` v2** (`TokenClassification`, dynamic `INT8` ONNX in 1-thread ONNX Runtime on Apple M5 Max vs `<2 MB` scratch byte taggers on `<32-char` synthetic suites), and **(3) Track A `Ettin-17M-cls`** (`SequenceClassification` candidate unmasking vs `<1 MB` models on frozen `redaction-eval/v1` `E3`).
+:::
+
+## Deleting name-guessing and entropy rules
+
+In `REDACTION_VERSION = 28`, three legacy stages were deleted in one commit: variable-name guessing rules, Shannon entropy, and an earlier `<1 MB` Track A candidate judge. Only exact-format rules and `Ettin-32M` stayed.
+
+| Configuration on `gold-v1/test/build-4` (`829` spans, `15,812` passages) | Secrets caught |  Share |
+| ------------------------------------------------------------------------ | -------------: | -----: |
+| Exact-format rules alone                                                 |      175 / 829 | 21.11% |
+| `Ettin-32M` alone                                                        |      826 / 829 | 99.64% |
+| `Ettin-32M` + exact-format rules (shipped shape)                         |      827 / 829 | 99.76% |
+| `Ettin-32M` + all rules (including name guesses)                         |      828 / 829 | 99.88% |
+
+Keeping the entire name-guessing layer added only one span (`828` vs `827`). With exact-format rules active, `Ettin-32M` swept `escaped_json` (`82/82`), `indirect_output` (`404/404`), `long_random` (`29/29`), `short_cued` (`201/201`), and `vendor_format` (`36/36`). It missed two of `77` `short_uncued` spans (`75/77`). Every secret was masked in `759` of `761` secret passages (`something harmless masked too` in `8`). Harmless false positives dropped to **299 of 14,645 (`2.04%`)**. Only **5 of 406 (`1.23%`)** placeholder twins were masked.
+
+On a second internal suite, `sealed-build16` (`16,462` passages, `860` spans, `15,729` harmless), `Ettin-32M` with exact-format rules caught **856 of 860 (`99.53%`)**. Exact-format rules alone caught `195 / 860` (`22.67%`). Passage-level harmless false positives came to **246 of 15,729 (`1.56%`)**. `sealed-build16` is a **candidate suite that did not freeze cleanly**: it missed category situation floors, failed multi-secret and twin targets, failed the file-level matched-pair AUC gate (`0.617` vs `<= 0.60`), and carried `~0.7%` audit label error. Both false-positive rates are passage-level metrics for `Ettin-32M`, separate from Track B's document rates below.
+
+The Rust decoder runs `510`-token body windows (`MODEL_WINDOW_TOKENS = 510`, `128`-token overlap). It seeds spans at `MODEL_SEED = 0.05` and `MODEL_GROW = 0.05`, snaps boundaries at `MODEL_SNAP = 0.2`, and drops short slivers under `24` bytes below `MODEL_SLIVER = 0.3` (minimum `6` bytes).
+
+Deleting entropy left one clear blind spot: **bare random strings without context**. Tested on `60` synthetic samples per cell:
+
+- **Named field (`api_key:` or `export X_TOKEN=`):** **300 / 300** across `alnum-32`, `alnum-40`, `base64-44`, `hex-40`, and `hex-64`.
+- **Command output:** **239 / 240** across `alnum-32`, `alnum-40`, `base64-44`, and `hex-40`, falling to **5 / 60** on `hex-64`.
+- **Alone on a line, no hint:** `30/60` (`alnum-32`), `19/60` (`alnum-40`), `9/60` (`base64-44`), **0/60 (`hex-40`)**, and **0/60 (`hex-64`)**.
+- **Mid-sentence, no hint:** `32/60` (`alnum-32`), `9/60` (`alnum-40`), `4/60` (`base64-44`), **0/60 (`hex-40`)**, and **0/60 (`hex-64`)**.
+
+Without context, bare 40- or 64-character hex looks identical to a git SHA or content digest. Skipping unprompted hex is the cost of leaving `28.7%` entropy false positives behind.
+
+## Why pretrained weights beat sub-2 MB scratch taggers on foreign generators
+
+Before shipping a ~33 MB encoder, we ran two smaller clean-room tracks (`Track B` and `Track A`). Both were measured on Apple M5 Max in 1-thread CPU ONNX Runtime, separate from `Ettin-32M` in `tract`. Could a sub-2 MB scratch model match a pretrained encoder when scored against templates from an independent generator?
+
+On short-secret span tagging (`<32` characters, Track B), scratch byte models failed badly. We trained three models on `55,000` `short-gen2-train` docs (`24,750` secret docs across `54` templates, `30,250` benign docs across `80` hard-negative templates). Two were sub-2 MB scratch byte BIO taggers (`Char-TCN-Span` and `Char-BiGRU-Span`). The third, `Ettin-17M-span` v2 (`16.86M` params, `17.18 MB` dynamic `INT8` ONNX), started from pretrained weights. We then scored them on same-generator unseen templates (`test-short-v2-unseen`, `4,000` docs) and a foreign generator (`test-short-v1`, `4,000` docs: `2,000` secrets including `1,621` missed by rules, `2,000` benign including `320` placeholders).
+
+<SmallModelGeneralizationChart>
+  Track B short-secret span recall (&lt;32-char secrets) on Apple M5 Max, 1-thread CPU. Pretrained `Ettin-17M-span` v2
+  (INT8 ONNX, `@0.70`) holds `100.00%` to `99.95%` across generators; sub-2 MB scratch taggers lose 23 to 55 points on
+  foreign `test-short-v1`.
+</SmallModelGeneralizationChart>
+
+| Track B model (`<32-char` spans, M5 Max 1-thread) | Size              | Same-gen unseen (`test-short-v2-unseen`) | Foreign (`test-short-v1`) | Foreign unseen | Foreign exact match | Foreign benign FP |
+| ------------------------------------------------- | ----------------- | ---------------------------------------: | ------------------------: | -------------: | ------------------: | ----------------: |
+| `Ettin-17M-span` v2 (INT8 ONNX, `@0.70`)          | 16.86M (17.18 MB) |                              **100.00%** |                **99.95%** |    **100.00%** |          **97.25%** |             0.70% |
+| `Ettin-17M-span` v2 (PyTorch `fp32`, `@0.70`)     | 16.86M (67.64 MB) |                                        — |                    99.90% |         99.90% |              97.10% |         **0.25%** |
+| `Char-BiGRU-Span` (scratch byte BIO, `@0.50`)     | 205.2k (0.82 MB)  |                                   86.15% |                    63.35% |         77.70% |              54.15% |             0.00% |
+| `Char-TCN-Span` (scratch byte BIO, `@0.50`)       | 302.1k (1.22 MB)  |                                   95.25% |                    40.65% |         51.20% |              32.65% |             0.20% |
+| Rules + L5 baseline (`v24`)                       | regex / rules     |                                        — |                    18.95% |         23.60% |                   — |             3.25% |
+
+`Char-TCN-Span` hit **95.25%** recall and **0.00%** benign false positives on its own generator, then collapsed to **40.65% (`813/2,000`)** on foreign `test-short-v1`. `Char-BiGRU-Span` fell from **86.15%** (`5.05%` benign FP) to **63.35% (`1,267/2,000`)**. Without pretrained language priors, scratch byte taggers memorise generator framing instead of code and prose structure.
+
+`Ettin-17M-span` v2 held **99.95% (`1,999/2,000`)** recall on `test-short-v1` (`1,000/1,000` unseen templates, `99.94%` rules-missed, `97.25%` exact span match). It produced **0.70% (`14/2,000`)** benign document false positives and `0/320` placeholder hits. It ran at **8.86 ms p50 (`9.59 ms` p95)** per 256-token turn (`4.08 ms` at `128` tokens) with **103.0 MB** peak RSS. Mild regularisation (`classifier_dropout=0.1`, `mlp_dropout=0.05`, `attention_dropout=0.05`, `label_smoothing=0.02`) kept logits bounded on `INT8` export, cutting `fp32`-vs-`int8` argmax flips 36x from `36/9,389` (v1) to **1 of 9,389 (`0.01%`)**. Separately, 15-line boundary trimming lifted exact-boundary accuracy (`51.15%` to `97.25%`). Foreign benign false positives fell from **22.85% (`457/2,000` at `@0.50`)** in v1 to **0.70%** at `@0.70` (`0.80%` at `@0.50`).
+
+### Where pretrained capacity hits a wall: single-generator candidate unmasking
+
+Pretrained weights did not rescue Track A (`SequenceClassification` unmasking of Layer-5 hits). This track was trained on `144,000` synthetic `gen4_v3` rows and scored on frozen `redaction-eval/v1` `E3` (`11,866` docs: `5,866` pos, `6,000` neg).
+
+| Track A judge (trained on `gen4_v3`, scored on `E3`) | Size              | Same-gen PR-AUC | `E3` PR-AUC |   `E3` recall `@99.5` | `E3` FP lift `@99.5` |
+| ---------------------------------------------------- | ----------------- | --------------: | ----------: | --------------------: | -------------------: |
+| `Ettin-17M-cls` (`SequenceClassification`)           | 17M params        |          1.0000 |      0.7244 | 73.25% (1,569 misses) |                67.3% |
+| `Char-CNN` (`fp32`)                                  | 59.7k (233.3 KiB) |               — |  **0.7555** |   96.40% (211 misses) |                28.8% |
+| `lr-hash` (`int16`, 262,144 buckets)                 | 512 KiB           |               — |      0.7510 | 80.80% (1,126 misses) |                53.7% |
+| `lr-hash -> Char-CNN` (`.slrm` v1 cascade)           | 747.3 KiB         |               — |           — |    98.45% (91 misses) |                23.3% |
+
+`Ettin-17M-cls` reached **1.0000 PR-AUC** on held-out `gen4_v3` in two epochs. It then fell to **0.7244 PR-AUC** on blind `E3`, behind a 59.7k-parameter `Char-CNN` (`0.7555`) and `lr-hash` (`0.7510`). Even the strict-veto `.slrm` v1 cascade missed the `>=99.5%` / `>=50%` gate (`98.45%` recall at `23.3%` FP lift). One generator's phrasing priors capped all three classifiers here around `0.72–0.79` PR-AUC (`Char-CNN` peaked at `0.7861` on `gen4_v1`). Production therefore moved to `Ettin-32M` token classification. That model was distilled from three teacher soft-label blends (`ettin-encoder-68m`, `ModernBERT-base`, and a second `ettin-encoder-68m` run) over `210,828` rows grounded in diverse open agent trajectories (`Open-SWE-Traces`, `Nemotron-Terminal-Corpus`, `SWE-agent-trajectories`, `OpenHands-SFT-Trajectories`).
+
+## Arm and x86 reproducibility via weight-only int8 + fp32 compute
+
+Developer machines run Arm (Apple Silicon). Servers and CI run x86 (`i5-11500T`). Because identical transcripts share one `RULESET_FINGERPRINT`, two CPUs cannot disagree on whether a token crosses `0.05` or `0.20`.
+
+Full 8-bit matrix multiplies (`DynamicQuantizeLinear` + `MatMulInteger`) break that requirement. Even when integer sums match, platform-specific activation scaling, rounding, and non-VNNI saturation shift borderline logits across decision cutoffs.
+
+<ArmX86ParityChart>
+  Production `Ettin-32M` in pure-Rust `tract-onnx 0.23` across 1,020 near-cutoff windows (`219,812` tokens) comparing
+  Apple Silicon Arm and x86 `i5-11500T`. Storing weights in `int8` behind `fp32` compute keeps drift five orders of
+  magnitude below full `int8` matmuls with zero flips.
+</ArmX86ParityChart>
+
+| `tract-onnx` Arm vs x86 (`1,020` windows / `219,812` tokens) | Median diff | p99.9 diff | Max diff | Flips `@0.05` | Flips `@0.2` | Flips `@0.3` |
+| ------------------------------------------------------------ | ----------: | ---------: | -------: | ------------: | -----------: | -----------: |
+| Weight-only `int8` + `fp32` compute (shipped)                |     1.1e-12 |     4.1e-6 |  8.52e-6 |         **0** |        **0** |        **0** |
+| Full `int8` matmul (`DynamicQuantizeLinear`)                 |      5.0e-8 |     2.5e-1 |  4.10e-1 |         1,894 |        2,395 |        2,330 |
+
+Full `int8` matmuls drifted up to **0.410**, flipping **1,894 tokens at `0.05`**, **2,395 at `0.2`**, and **2,330 at `0.3`**. Quantising linear weights (`>= 4,096` elements) per-row to `int8` behind `DequantizeLinear` while keeping compute in `fp32` capped drift at **8.52e-6** (`1.1e-12` median, **0 flips**). Broader checks matched: **6.5e-6** max diff across `261,909` tokens, and **1.04e-5** max diff with **0 mask diffs** across the `2,000`-text CI fixture (`1e-4` tolerance).
+
+Weight-only `int8` also avoids a speed trap. On Apple M5 Max in Track B (`17.18 MB` dynamic `INT8` vs `67.64 MB` `fp32`), dynamic `INT8` cut disk size 3.9x and peak RSS 2.3x (`234.8 MB -> 103.0 MB`). Batch-1 latency was still slower (`8.86 ms` vs `8.11 ms` p50 at 256 tokens) from activation quantisation overhead. Weight-only `int8` keeps the compact binary (`32.69 MB` in `redaction-model-28`, `33.44 MB` in `redaction-model-29`, `3.58 MB` `tokenizer.json`) without activation drift.
+
+## Making pure-Rust tract-onnx 1.3x–1.5x faster on main (up to 2.0x with Pass 2) without changing a mask
+
+Pure-Rust `tract-onnx 0.23` avoids C++ FFI packaging across macOS and Linux. But PyTorch's `ModernBertForTokenClassification` export (`10` layers, `6` heads, width `384`, FFN `576`, local window `64` each side, global every `3` layers) leaves substantial latency on the table. Two graph-rewrite passes cut single-threaded x86 CPU time with **0 mask differences across 15,812 test rows and 6,509 dev rows** (`1.8e-5` max diff over `1.1M` tokens).
+
+**Pass 1 (`main`, `redaction-model-29`, `MOST_TOKENS = 2048`):** We gather `int8` embedding rows and scales before casting or dequantising. This avoids dequantising the whole `50,368 × 384` vocabulary table per window. We also drop all-zero attention masks on global layers (`k % 3 == 0`), remove all-masked-row guards, and fold `head_dim**-0.25` into precomputed rotary `cos`/`sin` tables. Single-threaded x86 CPU latency fell from **182 ms to 121 ms (`~1.5x`) at 205 tokens** and **490 ms to 380 ms (`~1.3x`) at 512 tokens** (`33,437,639` B ONNX).
+
+**Pass 2 (unmerged branch `perf/redaction-model-full`):** We added `model.symbols.add_assertion("tokens >= 3")` in Rust, clamped rotary tables to `MOST_TOKENS = 512`, applied RoPE across the unsplit `384` width (`axis=2`) before the head split, and materialised per-head local masks with `Concat`. These changes gained **~1.3x again**, for **~2.0x total at 140–200 tokens** and **~1.7x total at 512 tokens**, with `0` mask diffs over `15,812` test and `6,509` dev rows.
+
+```rust title="crates/redact-model/src/model.rs (Pass 2 unmerged pattern)" {4-10,20-29}
+fn plan(onnx: &[u8]) -> TractResult<Arc<TypedRunnableModel>> {
+    let mut model = tract_onnx::onnx().model_for_read(&mut &*onnx)?;
+    let tokens = model.symbols.sym("tokens").to_dim();
+    // Every window is `[CLS]` + >= 1 body token + `[SEP]`, so `tokens >= 3` holds.
+    // Without that lower bound, tract falls back to scalar element-wise Add/Mul.
+    model.symbols.add_assertion("tokens >= 3")?;
+    for input in 0..2 {
+        let fact = InferenceFact::dt_shape(i64::datum_type(), tvec!(1.to_dim(), tokens.clone()));
+        model.set_input_fact(input, fact)?;
+    }
+    model.into_optimized()?.into_runnable()
+}
+
+// Inside score(&self, ids: &[u32]): `input` wraps `ids` with [CLS] and [SEP].
+let shape = (1, input.len());
+let mask = tract_ndarray::Array2::<i64>::ones(shape);
+let input = tract_ndarray::Array2::from_shape_vec(shape, input).map_err(|e| e.to_string())?;
+let out = self
+    .plan
+    .run(tvec!(Tensor::from(input).into(), Tensor::from(mask).into()))
+    .map_err(|e| format!("{e:#}"))?;
+let out = out[0].to_plain_array_view::<f32>().map_err(|e| format!("{e:#}"))?;
+let out: Vec<f32> = out.iter().copied().collect();
+let (pairs, _) = out.as_chunks::<2>();
+let scores: Vec<f32> = pairs
+    .iter()
+    .map(|[clean, secret]| 1.0 / (1.0 + (clean - secret).exp()))
+    .collect();
+Ok(scores[1..=ids.len()].to_vec())
+```
+
+## Practical decision rule
+
+- **Keep exact-format rules; delete name-guessing and entropy scanners** for agent logs and JSON output. Name guesses added only `1` span (`828` vs `827` of `829`) on `build-4`. The entropy scanner flagged `28.7%` of benign passages.
+- **Skip sub-2 MB scratch byte taggers** unless your test text matches the training generator. They scored `40.65%–63.35%` foreign recall, against `99.95%` for pretrained `Ettin-17M-span` v2.
+- **Do not put a binary classifier on isolated candidates from one generator.** On `E3`, `Ettin-17M-cls` (`0.7244` PR-AUC) trailed a `233.3 KiB` `Char-CNN` (`0.7555`). Train span taggers over diverse full windows instead.
+- **Use weight-only `int8` + `fp32` compute for cross-architecture parity.** Drift stayed within `8.52e-6` (`0` flips across `219,812` near-cutoff tokens; `1.04e-5` across `2,000` CI texts). Full `int8` matmuls drifted by up to `0.41` and flipped thousands of tokens.
+- **Audit the ONNX graph for `tract` first.** Embedding gather-before-dequantise and `tokens >= 3` yielded `~1.7x–2.0x` on x86 with identical masks.
+
+## What this doesn't tell you
+
+- **Neither `build-4` nor `sealed-build16` is frozen.** `build-4` missed size floors (`30 PASS, 10 FAIL, 5 TOO SMALL`). `sealed-build16` (`CANDIDATE, NOT FROZEN`) failed its matched-pair AUC gate (`0.617` vs `<= 0.60`), twin counts, and situation floors with `~0.7%` label error.
+- **Bare random strings stay unredacted.** Unhinted `hex-40` and `hex-64` scored `0/60`. Context-only models assume a surrounding cue (`300/300` when named) or an exact prefix rule.
+- **Track B and Track A do not measure `Ettin-32M` in `tract`.** They used `Ettin-17M` in ONNX Runtime on M5 Max across different tasks and suites to guide architecture choices.
+- **Latency numbers reflect specific hardware and runtimes.** Arm-vs-x86 parity ran on Apple Silicon against an x86 `i5-11500T`, `tract-onnx 0.23` speedup timings ran single-threaded on an x86 CPU, and Track B ran on Apple M5 Max AMX. Newer `tract` versions or AVX-512 VNNI/SME2 kernels will shift both speedups and `int8` tradeoffs.
