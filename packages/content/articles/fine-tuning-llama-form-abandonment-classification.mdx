@@ -1,6 +1,6 @@
 ---
 title: '7 Models, 2 Deployment Targets, and the Part That Actually Mattered Was Calibration'
-excerpt: 'I fine-tuned 7 LoRA adapters across 4 model families for form abandonment classification. Every baseline scored 0.06. The best fine-tune hit 0.96. The interesting part was everything after.'
+excerpt: 'I fine-tuned 7 LoRA adapters across 3 model families for form abandonment classification. Every baseline scored 0.06. The best fine-tune hit 0.96. The interesting part was everything after.'
 publishDate: 2026-05-06
 tags:
   - ai
@@ -16,7 +16,7 @@ related:
     href: /projects/formrecap-lora-classifier
 ---
 
-I trained 7 LoRA adapters across 4 model families over a weekend. The best hit 0.96 F1 on a 6-class classification task where every baseline scored 0.06. That part was interesting. The part that changed how I think about deploying fine-tuned models was everything after: calibration, deployment constraints, and the gap between accurate and trustworthy.
+I trained 7 LoRA adapters across 3 model families over a weekend. The best hit 0.96 F1 on a 6-class classification task where every baseline scored 0.06. That part was interesting. The part that changed how I think about deploying fine-tuned models was everything after: calibration, deployment constraints, and the gap between accurate and trustworthy.
 
 [FormRecap](https://formrecap.com) captures form interaction events (focus, blur, input, scroll, exit). When someone abandons a form, a binary "abandoned" label is useless for recovery. The system needs to classify _why_ they left. Six classes, each mapping to a different product action:
 
@@ -88,7 +88,7 @@ The leading-digit design was load-bearing for all of this. Multi-token class nam
 
 Raw logprob ECE: 0.103. Better, but still miscalibrated. Neural networks are systematically overconfident, and fine-tuned models especially so (Guo et al., 2017).
 
-Temperature scaling is the simplest fix that works. Fit a single scalar T on a validation set by minimising negative log-likelihood. Divide logits by T before softmax. One number, one line of code. For Gemma 2B, optimal T = 0.500, meaning the raw probabilities needed significant spreading. After scaling, ECE dropped to 0.056. When the calibrated model says 80% confident, it's right about 80% of the time, give or take ~6 percentage points.
+Temperature scaling is the simplest fix that works. Fit a single scalar T on a validation set by minimising negative log-likelihood. Divide logits by T before softmax. One number, one line of code. For Gemma 2B, optimal T = 0.500. That runs against the usual pattern: a T below 1 sharpens the probabilities, so the raw logprobs were underconfident, not overconfident. After scaling, ECE dropped to 0.056. When the calibrated model says 80% confident, it's right about 80% of the time, give or take ~6 percentage points.
 
 Caveat: ECE with 52 test examples is noisy. These numbers are directional, not precise. The 95% confidence intervals already communicate this. 200+ real test examples would give numbers worth making product decisions on.
 
