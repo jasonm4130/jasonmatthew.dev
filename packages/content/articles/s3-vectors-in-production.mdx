@@ -92,7 +92,7 @@ The shift in shape is the part that matters for this post. We're no longer in th
 
 ### Worse than expected
 
-**Backup is your problem.** S3 Vectors inherits the underlying S3 durability story (99.999%), but there's no point-in-time recovery, no snapshots, no AWS Backup integration for vector buckets at GA. Our mitigation: keep source chunks and metadata in regular S3, ready to re-embed and repush. A cost line we hadn't planned for.
+**Backup is your problem.** S3 Vectors inherits the underlying S3 durability story ([99.999999999%](https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-data-encryption.html)), but there's no point-in-time recovery, no snapshots, no AWS Backup integration for vector buckets at GA. Our mitigation: keep source chunks and metadata in regular S3, ready to re-embed and repush. A cost line we hadn't planned for.
 
 **Write throughput is bounded.** [1,000 `PutVectors` requests per second per index, or 2,500 vectors per second per index](https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-limitations.html), whichever you hit first. Batch size caps at 500 vectors per request. Initial customer ingest at scale needs throughput planning, not optimism.
 

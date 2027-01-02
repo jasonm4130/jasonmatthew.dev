@@ -110,4 +110,4 @@ Untiered against tiered, from my own workflow runs:
 
 Same workflow shape. The only difference is that the workers got the model the work needed instead of the model the session happened to be running.
 
-The guard is one `.mjs` file, Node stdlib only, with a test suite. It ships in my [claude-skills marketplace](https://github.com/jasonm4130/claude-skills/tree/main/plugins/workflow-model-guard). If you run Claude Code workflows that fan out, it will save you from a default you cannot see until the bill arrives.
+The guard started as one `.mjs` file, Node stdlib only, with a test suite. It now ships as part of the [`gates` plugin](https://github.com/jasonm4130/claude-skills/tree/main/plugins/gates) in my claude-skills marketplace. If you run Claude Code workflows that fan out, it will save you from a default you cannot see until the bill arrives.
